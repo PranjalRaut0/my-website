@@ -19,6 +19,7 @@ const tagsInput = document.querySelector("#post-tags");
 const excerptInput = document.querySelector("#post-excerpt");
 const coverInput = document.querySelector("#post-cover");
 const saveIndicator = document.querySelector("#save-indicator");
+const deletePostButton = document.querySelector("#delete-post-button");
 
 let blocks = [];
 let saveTimer = null;
@@ -315,6 +316,32 @@ document.querySelector("#close-preview").addEventListener("click", () => {
   previewView.hidden = true;
   editorView.hidden = false;
 });
+deletePostButton.addEventListener("click", async () => {
+  const title = titleInput.value.trim() || "Untitled";
+  if (!window.confirm(`Permanently delete “${title}”? This cannot be undone.`)) return;
+
+  deletePostButton.disabled = true;
+  deletePostButton.textContent = "Deleting…";
+  clearTimeout(saveTimer);
+
+  while (saving) await new Promise(resolve => setTimeout(resolve, 100));
+  if (saveIndicator.textContent === "Unsaved changes") await saveNow();
+  if (saveIndicator.classList.contains("error")) {
+    deletePostButton.disabled = false;
+    deletePostButton.textContent = "Delete post";
+    return;
+  }
+
+  const { error } = await supabase.from("posts").delete().eq("id", postId);
+  if (error) {
+    setSaveState(error.message || "Could not delete this post.", true);
+    deletePostButton.disabled = false;
+    deletePostButton.textContent = "Delete post";
+    return;
+  }
+  location.href = "/studio/";
+});
+
 document.querySelector("#back-button").addEventListener("click", () => { location.href = "/studio/"; });
 window.addEventListener("beforeunload", event => {
   if (saveIndicator.textContent === "Unsaved changes" || saveIndicator.textContent === "Saving…") {

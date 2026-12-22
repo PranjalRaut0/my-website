@@ -31,3 +31,6 @@ button:hover{background:var(--accent);border-color:var(--accent)}button:disabled
 [hidden]{display:none!important}
 @media(max-width:700px){.studio-shell{width:min(calc(100% - 32px),1040px);padding-top:24px}.studio-header{margin-bottom:34px}.stats-grid{grid-template-columns:repeat(2,1fr);margin-bottom:38px}.quick-actions{align-items:stretch;flex-direction:column}.action-buttons{flex-direction:row}.action-buttons button{flex:1}.dashboard-heading{align-items:flex-start}.dashboard-heading h1{font-size:2.7rem}}
 @media(max-width:430px){.dashboard-heading{flex-direction:column;gap:4px}.welcome-line{align-items:flex-start;flex-direction:column;gap:2px}.post-row{align-items:flex-start}.status-label{font-size:.58rem}.action-buttons{flex-direction:column}}
+
+.post-row-actions{display:flex;align-items:center;gap:12px;flex:none}.post-details{min-width:0}.delete-post-button{width:auto;padding:6px 9px;background:transparent;border:1px solid #c9a8a2;color:var(--accent);font-size:.68rem}.delete-post-button:hover{background:var(--accent);border-color:var(--accent);color:white}.delete-post-button:disabled{opacity:.5;cursor:wait}
+@media(max-width:520px){.post-row{gap:10px}.post-row-actions{align-items:flex-end;flex-direction:column;gap:6px}.delete-post-button{padding:5px 8px}}
