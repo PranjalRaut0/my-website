@@ -44,6 +44,27 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value));
 }
 
+async function deletePost(post) {
+  const title = post.title || "Untitled";
+  if (!window.confirm(`Permanently delete “${title}”? This cannot be undone.`)) return;
+
+  const button = postsList.querySelector(`[data-delete-id="${CSS.escape(post.id)}"]`);
+  if (button) button.disabled = true;
+  setMessage(dashboardMessage, `Deleting “${title}”…`);
+
+  const { error } = await supabase.from("posts").delete().eq("id", post.id);
+  if (error) {
+    if (button) button.disabled = false;
+    setMessage(dashboardMessage, error.message || "Could not delete this post.", true);
+    return;
+  }
+
+  posts = posts.filter(item => item.id !== post.id);
+  renderCounts();
+  renderPosts();
+  setMessage(dashboardMessage, `“${title}” was permanently deleted.`);
+}
+
 function renderPosts() {
   const visiblePosts = activeFilter === "all" ? posts : posts.filter(post => post.status === activeFilter);
   postsList.replaceChildren();
@@ -65,8 +86,16 @@ function renderPosts() {
     row.setAttribute("role", "link");
     row.setAttribute("aria-label", `Edit ${post.title || "Untitled"}`);
     row.addEventListener("click", () => { location.href = `/studio/editor.html?id=${encodeURIComponent(post.id)}`; });
-    row.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); location.href = `/studio/editor.html?id=${encodeURIComponent(post.id)}`; } });
+    row.addEventListener("keydown", event => {
+      if (event.target !== row) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        location.href = `/studio/editor.html?id=${encodeURIComponent(post.id)}`;
+      }
+    });
+
     const details = document.createElement("div");
+    details.className = "post-details";
     const title = document.createElement("div");
     title.className = "post-title";
     title.textContent = post.title || "Untitled";
@@ -74,10 +103,24 @@ function renderPosts() {
     meta.className = "post-meta";
     meta.textContent = `${post.category || "Notes"} · Updated ${formatDate(post.updated_at)}`;
     details.append(title, meta);
+
+    const actions = document.createElement("div");
+    actions.className = "post-row-actions";
     const status = document.createElement("span");
     status.className = "status-label";
     status.textContent = post.status;
-    row.append(details, status);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "delete-post-button";
+    remove.textContent = "Delete";
+    remove.dataset.deleteId = post.id;
+    remove.setAttribute("aria-label", `Delete ${post.title || "Untitled"}`);
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+      deletePost(post);
+    });
+    actions.append(status, remove);
+    row.append(details, actions);
     postsList.append(row);
   });
 }
