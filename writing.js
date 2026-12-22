@@ -9,6 +9,13 @@ const slug = params.get("slug");
 const status = document.querySelector("#article-status");
 const body = document.querySelector("#article-body");
 
+function safeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch { return ""; }
+}
+
 function formatDate(value) {
   if (!value) return "";
   return new Intl.DateTimeFormat("en", { year: "numeric", month: "long", day: "numeric" }).format(new Date(value));
@@ -22,7 +29,7 @@ function appendBlock(container, block) {
   else if (block.type === "image") {
     element = document.createElement("figure");
     const image = document.createElement("img");
-    image.src = block.url || "";
+    image.src = safeHttpUrl(block.url) || "";
     image.alt = block.alt || "";
     image.loading = "lazy";
     element.append(image);
@@ -36,7 +43,7 @@ function appendBlock(container, block) {
   } else if (block.type === "link") {
     element = document.createElement("p");
     const anchor = document.createElement("a");
-    anchor.href = block.url || "#";
+    anchor.href = safeHttpUrl(block.url) || "#";
     anchor.textContent = block.text || block.url || "Link";
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
@@ -81,8 +88,9 @@ async function loadArticle() {
   document.querySelector("#article-subtitle").textContent = data.subtitle || "";
   document.querySelector("#article-date").textContent = formatDate(data.published_at);
   const cover = document.querySelector("#article-cover");
-  if (data.cover_image) {
-    cover.src = data.cover_image;
+  const safeCover = safeHttpUrl(data.cover_image);
+  if (safeCover) {
+    cover.src = safeCover;
     cover.hidden = false;
   }
   const content = document.querySelector("#article-content");
