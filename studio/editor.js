@@ -180,6 +180,27 @@ function renderBlock(block, focus = false) {
     caption.dataset.placeholder = "Image caption (optional)";
     caption.textContent = block.text || "";
     caption.addEventListener("input", () => { block.text = caption.textContent; scheduleSave(); });
+    const upload = document.createElement("button");
+    upload.type = "button";
+    upload.className = "upload-image-button";
+    upload.textContent = "Upload image";
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/jpeg,image/png,image/webp,image/gif";
+    fileInput.className = "image-file-input";
+    fileInput.hidden = true;
+    upload.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      const publicUrl = await uploadImage(file);
+      fileInput.value = "";
+      if (!publicUrl) return;
+      block.url = publicUrl;
+      image.src = publicUrl;
+      image.hidden = false;
+      scheduleSave();
+    });
     const change = document.createElement("button");
     change.type = "button";
     change.textContent = "Change image URL";
@@ -193,7 +214,7 @@ function renderBlock(block, focus = false) {
       image.hidden = !block.url;
       scheduleSave();
     });
-    wrapper.append(image, caption, change);
+    wrapper.append(image, caption, upload, fileInput, change);
   } else if (block.type === "link") {
     const link = document.createElement("a");
     link.className = "block-link";
@@ -260,11 +281,7 @@ function moveBlock(id, direction) {
 
 function addBlock(type) {
   if (type === "image") {
-    const url = prompt("Paste an image URL (https://…)");
-    if (!url) return;
-    const safeUrl = safeHttpUrl(url.trim());
-    if (!safeUrl) { alert("Please use a valid HTTP or HTTPS image URL."); return; }
-    blocks.push({ ...makeBlock("image"), url: safeUrl, alt: "" });
+    blocks.push({ ...makeBlock("image"), url: "", alt: "" });
   } else if (type === "link") {
     const label = prompt("Link text");
     if (!label) return;
@@ -292,6 +309,48 @@ function editLink(block) {
   block.url = safeUrl;
   renderAll();
   scheduleSave();
+}
+
+async function uploadImage(file) {
+  const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  if (!allowedTypes.has(file.type)) {
+    alert("Choose a JPG, PNG, WebP, or GIF image.");
+    return null;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Images must be 5 MB or smaller.");
+    return null;
+  }
+
+  setSaveState("Uploading image…");
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    setSaveState(userError?.message || "Please sign in again to upload images.", true);
+    return null;
+  }
+
+  const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+  const path = `${userData.user.id}/${postId}/${crypto.randomUUID()}.${extensions[file.type]}`;
+  const { error: uploadError } = await supabase.storage
+    .from("writing-public")
+    .upload(path, file, {
+      cacheControl: "31536000",
+      upsert: false,
+      contentType: file.type
+    });
+
+  if (uploadError) {
+    setSaveState(uploadError.message || "Image upload failed.", true);
+    return null;
+  }
+
+  const { data } = supabase.storage.from("writing-public").getPublicUrl(path);
+  if (!data?.publicUrl) {
+    setSaveState("Image uploaded, but its public URL could not be created.", true);
+    return null;
+  }
+  setSaveState("Image uploaded. Saving…");
+  return data.publicUrl;
 }
 
 function collectFields() {
@@ -410,6 +469,17 @@ document.querySelector("#append-paragraph").addEventListener("click", () => addB
 [titleInput, subtitleInput, statusInput, categoryInput, tagsInput, excerptInput, coverInput].forEach(input => {
   input.addEventListener("input", scheduleSave);
   input.addEventListener("change", scheduleSave);
+});
+const coverFileInput = document.querySelector("#cover-image-file");
+document.querySelector("#upload-cover-button").addEventListener("click", () => coverFileInput.click());
+coverFileInput.addEventListener("change", async () => {
+  const file = coverFileInput.files?.[0];
+  if (!file) return;
+  const publicUrl = await uploadImage(file);
+  coverFileInput.value = "";
+  if (!publicUrl) return;
+  coverInput.value = publicUrl;
+  scheduleSave();
 });
 document.querySelector("#preview-button").addEventListener("click", () => {
   if (!loaded) return;
