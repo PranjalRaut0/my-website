@@ -25,6 +25,8 @@ let saveTimer = null;
 let saving = false;
 let pendingSave = false;
 let loaded = false;
+let currentSlug = null;
+let currentPublishedAt = null;
 
 function setSaveState(message, isError = false) {
   saveIndicator.textContent = message;
@@ -42,6 +44,12 @@ function showError(message) {
 function safeHttpUrl(value) {
   try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; }
 }
+
+function slugify(value) {
+  return value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "writing";
+}
+
 
 function makeBlock(type, text = "") {
   return { id: crypto.randomUUID(), type, text };
@@ -178,17 +186,22 @@ function editLink(block) {
 }
 
 function collectFields() {
+  const title = titleInput.value.trim() || "Untitled";
+  const isPublished = statusInput.value === "published";
+  const publishedAt = isPublished ? (currentPublishedAt || new Date().toISOString()) : null;
+  const slug = isPublished ? (currentSlug || `${slugify(title)}-${postId.slice(0, 8)}`) : currentSlug;
   return {
-    title: titleInput.value.trim() || "Untitled",
+    title,
     subtitle: subtitleInput.value.trim() || null,
     status: statusInput.value,
+    slug,
     category: categoryInput.value.trim() || "Notes",
     tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
     excerpt: excerptInput.value.trim() || null,
     cover_image: coverInput.value.trim() || null,
     content: blocks.map(({ id, type, text, url, alt }) => ({ id, type, text: text || "", ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
     updated_at: new Date().toISOString(),
-    ...(statusInput.value === "published" ? { published_at: new Date().toISOString() } : {})
+    published_at: publishedAt
   };
 }
 
@@ -198,12 +211,15 @@ async function saveNow() {
   saving = true;
   pendingSave = false;
   setSaveState("Saving…");
-  const { error } = await supabase.from("posts").update(collectFields()).eq("id", postId);
+  const payload = collectFields();
+  const { error } = await supabase.from("posts").update(payload).eq("id", postId);
   saving = false;
   if (error) {
     setSaveState(error.message, true);
     return;
   }
+  currentSlug = payload.slug || null;
+  currentPublishedAt = payload.published_at || null;
   setSaveState("All changes saved");
   if (pendingSave) saveNow();
 }
@@ -259,6 +275,8 @@ async function loadPost() {
   const { data, error } = await supabase.from("posts").select("*").eq("id", postId).single();
   if (error || !data) { showError(error?.message || "This post could not be found."); return; }
 
+  currentSlug = data.slug || null;
+  currentPublishedAt = data.published_at || null;
   titleInput.value = data.title || "";
   subtitleInput.value = data.subtitle || "";
   statusInput.value = data.status || "idea";
