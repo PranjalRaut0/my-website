@@ -54,7 +54,7 @@ form.addEventListener("submit", async (event) => {
   loginButton.innerHTML = 'Sign in <span aria-hidden="true">↗</span>';
 
   if (error) {
-    showMessage("Sign-in failed. Check your email and password, then try again.", true);
+    showMessage(error.message || "Sign-in failed. Please try again.", true);
     return;
   }
 
