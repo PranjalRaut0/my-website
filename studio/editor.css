@@ -63,3 +63,10 @@
 
 .global-format-toolbar .toolbar-divider{height:22px;flex:0 0 1px;background:var(--line);margin:0 4px}
 .global-format-toolbar button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:white}
+
+
+/* Direct image uploads in the writing editor. */
+.upload-image-button{width:auto;margin:8px 8px 8px 0;padding:8px 11px;background:transparent;color:var(--accent);border:1px solid var(--line);font-size:.72rem;font-weight:600}
+.upload-image-button:hover{background:var(--ink);color:white;border-color:var(--ink)}
+.editor-block .upload-image-button{margin:8px 8px 8px 0}
+.image-file-input{display:none}
