@@ -25,6 +25,8 @@ let saveTimer = null;
 let saving = false;
 let pendingSave = false;
 let loaded = false;
+let currentSlug = null;
+let currentPublishedAt = null;
 
 function setSaveState(message, isError = false) {
   saveIndicator.textContent = message;
@@ -42,6 +44,11 @@ function showError(message) {
 function safeHttpUrl(value) {
   try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; }
 }
+
+function slugify(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "writing";
+}
+
 
 function makeBlock(type, text = "") {
   return { id: crypto.randomUUID(), type, text };
@@ -61,7 +68,7 @@ function renderBlock(block, focus = false) {
   if (block.type === "image") {
     const image = document.createElement("img");
     image.className = "block-image";
-    image.src = block.url || "";
+    image.src = safeHttpUrl(block.url) || "";
     image.alt = block.alt || "";
     image.hidden = !block.url;
     const caption = document.createElement("div");
@@ -76,7 +83,9 @@ function renderBlock(block, focus = false) {
     change.addEventListener("click", () => {
       const url = prompt("Paste an image URL", block.url || "");
       if (url === null) return;
-      block.url = url.trim();
+      const safeUrl = safeHttpUrl(url.trim());
+      if (!safeUrl) { alert("Please use a valid HTTP or HTTPS image URL."); return; }
+      block.url = safeUrl;
       image.src = block.url;
       image.hidden = !block.url;
       scheduleSave();
@@ -85,7 +94,7 @@ function renderBlock(block, focus = false) {
   } else if (block.type === "link") {
     const link = document.createElement("a");
     link.className = "block-link";
-    link.href = block.url || "#";
+    link.href = safeHttpUrl(block.url) || "#";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = block.text || block.url || "Link";
@@ -151,13 +160,17 @@ function addBlock(type) {
   if (type === "image") {
     const url = prompt("Paste an image URL (https://…)");
     if (!url) return;
-    blocks.push({ ...makeBlock("image"), url: url.trim(), alt: "" });
+    const safeUrl = safeHttpUrl(url.trim());
+    if (!safeUrl) { alert("Please use a valid HTTP or HTTPS image URL."); return; }
+    blocks.push({ ...makeBlock("image"), url: safeUrl, alt: "" });
   } else if (type === "link") {
     const label = prompt("Link text");
     if (!label) return;
     const url = prompt("Paste the full link URL (https://…)");
     if (!url) return;
-    blocks.push({ ...makeBlock("link", label.trim()), url: url.trim() });
+    const safeUrl = safeHttpUrl(url.trim());
+    if (!safeUrl) { alert("Please use a valid HTTP or HTTPS link URL."); return; }
+    blocks.push({ ...makeBlock("link", label.trim()), url: safeUrl });
   } else {
     blocks.push(makeBlock(type));
   }
@@ -171,24 +184,31 @@ function editLink(block) {
   if (label === null) return;
   const url = prompt("Link URL", block.url || "");
   if (url === null) return;
+  const safeUrl = safeHttpUrl(url.trim());
+  if (!safeUrl) { alert("Please use a valid HTTP or HTTPS link URL."); return; }
   block.text = label;
-  block.url = url;
+  block.url = safeUrl;
   renderAll();
   scheduleSave();
 }
 
 function collectFields() {
+  const title = titleInput.value.trim() || "Untitled";
+  const isPublished = statusInput.value === "published";
+  const publishedAt = isPublished ? (currentPublishedAt || new Date().toISOString()) : null;
+  const slug = isPublished ? (currentSlug || `${slugify(title)}-${postId.slice(0, 8)}`) : currentSlug;
   return {
-    title: titleInput.value.trim() || "Untitled",
+    title,
     subtitle: subtitleInput.value.trim() || null,
     status: statusInput.value,
+    slug,
     category: categoryInput.value.trim() || "Notes",
     tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
     excerpt: excerptInput.value.trim() || null,
-    cover_image: coverInput.value.trim() || null,
+    cover_image: safeHttpUrl(coverInput.value.trim()) || null,
     content: blocks.map(({ id, type, text, url, alt }) => ({ id, type, text: text || "", ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
     updated_at: new Date().toISOString(),
-    ...(statusInput.value === "published" ? { published_at: new Date().toISOString() } : {})
+    published_at: publishedAt
   };
 }
 
@@ -198,12 +218,15 @@ async function saveNow() {
   saving = true;
   pendingSave = false;
   setSaveState("Saving…");
-  const { error } = await supabase.from("posts").update(collectFields()).eq("id", postId);
+  const payload = collectFields();
+  const { error } = await supabase.from("posts").update(payload).eq("id", postId);
   saving = false;
   if (error) {
     setSaveState(error.message, true);
     return;
   }
+  currentSlug = payload.slug || null;
+  currentPublishedAt = payload.published_at || null;
   setSaveState("All changes saved");
   if (pendingSave) saveNow();
 }
@@ -220,7 +243,7 @@ function renderPreview() {
   document.querySelector("#preview-title").textContent = titleInput.value || "Untitled";
   document.querySelector("#preview-subtitle").textContent = subtitleInput.value;
   const cover = document.querySelector("#preview-cover");
-  cover.src = coverInput.value;
+  cover.src = safeHttpUrl(coverInput.value.trim()) || "";
   cover.hidden = !coverInput.value;
   const content = document.querySelector("#preview-content");
   content.replaceChildren();
@@ -259,6 +282,8 @@ async function loadPost() {
   const { data, error } = await supabase.from("posts").select("*").eq("id", postId).single();
   if (error || !data) { showError(error?.message || "This post could not be found."); return; }
 
+  currentSlug = data.slug || null;
+  currentPublishedAt = data.published_at || null;
   titleInput.value = data.title || "";
   subtitleInput.value = data.subtitle || "";
   statusInput.value = data.status || "idea";
