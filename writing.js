@@ -106,12 +106,14 @@ function appendBlock(container, block) {
       });
       element.append(list);
     }
+    if (["left", "center", "right", "justify"].includes(block.align)) element.style.textAlign = block.align;
     container.append(element);
     return;
   } else element = document.createElement("p");
 
   if (block.format === "html") element.innerHTML = sanitizeRichHTML(block.text || "");
   else element.textContent = block.text || "";
+  if (["left", "center", "right", "justify"].includes(block.align)) element.style.textAlign = block.align;
   container.append(element);
 }
 
