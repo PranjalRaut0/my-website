@@ -133,6 +133,21 @@ function applyInlineFormat(command) {
   scheduleSave();
 }
 
+formatToolbar.querySelectorAll("[data-align]").forEach(button => {
+  button.addEventListener("mousedown", event => event.preventDefault());
+  button.addEventListener("click", () => {
+    if (!activeEditable || !activeBlock) return;
+    const alignment = button.dataset.align;
+    if (!["left", "center", "right", "justify"].includes(alignment)) return;
+    activeBlock.align = alignment;
+    activeEditable.style.textAlign = alignment;
+    scheduleSave();
+    formatToolbar.querySelectorAll("[data-align]").forEach(item => {
+      item.setAttribute("aria-pressed", String(item.dataset.align === alignment));
+    });
+  });
+});
+
 formatToolbar.querySelectorAll("[data-format]").forEach(button => {
   button.addEventListener("mousedown", event => event.preventDefault());
   button.addEventListener("click", () => applyInlineFormat(button.dataset.format));
@@ -198,6 +213,7 @@ function renderBlock(block, focus = false) {
     content.contentEditable = "true";
     content.spellcheck = true;
     content.dataset.placeholder = block.type === "code" ? "Write or paste code…" : block.type === "quote" ? "Write a quotation…" : block.type === "heading" ? "Section heading" : block.type === "list" ? "One item per line…" : "Start writing…";
+    content.style.textAlign = ["left", "center", "right", "justify"].includes(block.align) ? block.align : "left";
     if (block.format === "html" || block.type === "list") content.innerHTML = blockHTML(block);
     else content.textContent = block.text || "";
     content.addEventListener("input", () => { if (block.type === "code") block.text = content.textContent; else { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); } scheduleSave(); });
@@ -292,7 +308,7 @@ function collectFields() {
     tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
     excerpt: excerptInput.value.trim() || null,
     cover_image: safeHttpUrl(coverInput.value.trim()) || null,
-    content: blocks.map(({ id, type, text, url, alt, format }) => ({ id, type, text: text || "", ...(format ? { format } : {}), ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
+    content: blocks.map(({ id, type, text, url, alt, format, align }) => ({ id, type, text: text || "", ...(format ? { format } : {}), ...(align && ["left", "center", "right", "justify"].includes(align) ? { align } : {}), ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
     updated_at: new Date().toISOString(),
     published_at: publishedAt
   };
@@ -359,6 +375,7 @@ function renderPreview() {
 
     if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);
     else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
+    if (["left", "center", "right", "justify"].includes(block.align)) element.style.textAlign = block.align;
     content.append(element);
   });
 }
@@ -380,7 +397,7 @@ async function loadPost() {
   tagsInput.value = (data.tags || []).join(", ");
   excerptInput.value = data.excerpt || "";
   coverInput.value = data.cover_image || "";
-  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}), ...(item.format ? { format: item.format } : {}) })) : [];
+  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}), ...(item.format ? { format: item.format } : {}), ...(item.align && ["left", "center", "right", "justify"].includes(item.align) ? { align: item.align } : {}) })) : [];
   if (!blocks.length) blocks = [makeBlock("paragraph")];
   renderAll();
   editorView.hidden = false;
