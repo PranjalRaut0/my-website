@@ -61,6 +61,11 @@ function renderPosts() {
   visiblePosts.forEach(post => {
     const row = document.createElement("article");
     row.className = "post-row";
+    row.tabIndex = 0;
+    row.setAttribute("role", "link");
+    row.setAttribute("aria-label", `Edit ${post.title || "Untitled"}`);
+    row.addEventListener("click", () => { location.href = `/studio/editor.html?id=${encodeURIComponent(post.id)}`; });
+    row.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); location.href = `/studio/editor.html?id=${encodeURIComponent(post.id)}`; } });
     const details = document.createElement("div");
     const title = document.createElement("div");
     title.className = "post-title";
@@ -107,14 +112,13 @@ async function loadPosts() {
 async function createEntry(status) {
   const button = status === "idea" ? document.querySelector("#new-idea-button") : document.querySelector("#new-draft-button");
   button.disabled = true;
-  const { error } = await supabase.from("posts").insert({ title: "Untitled", status }).select().single();
+  const { data, error } = await supabase.from("posts").insert({ title: "Untitled", status }).select().single();
   button.disabled = false;
   if (error) {
     setMessage(dashboardMessage, error.message, true);
     return;
   }
-  await loadPosts();
-  setMessage(dashboardMessage, status === "idea" ? "Idea saved. The editor is coming next." : "Draft created. The editor is coming next.");
+  location.href = `/studio/editor.html?id=${encodeURIComponent(data.id)}`;
 }
 
 form.addEventListener("submit", async event => {
