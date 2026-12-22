@@ -111,12 +111,11 @@ function renderBlock(block, focus = false) {
     content.contentEditable = "true";
     content.spellcheck = true;
     content.dataset.placeholder = block.type === "code" ? "Write or paste code…" : block.type === "quote" ? "Write a quotation…" : block.type === "heading" ? "Section heading" : block.type === "list" ? "One item per line…" : "Start writing…";
-    content.textContent = block.text || "";
-    content.addEventListener("input", () => {
-      block.text = content.textContent;
-      scheduleSave();
-    });
+    if (block.format === "html" || block.type === "list") content.innerHTML = blockHTML(block);
+    else content.textContent = block.text || "";
+    content.addEventListener("input", () => { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); scheduleSave(); });
     wrapper.append(content);
+    if (["paragraph", "heading", "quote", "list"].includes(block.type)) addFormattingControls(wrapper, content, block);
   }
 
   const tools = document.createElement("div");
@@ -207,7 +206,7 @@ function collectFields() {
     tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
     excerpt: excerptInput.value.trim() || null,
     cover_image: safeHttpUrl(coverInput.value.trim()) || null,
-    content: blocks.map(({ id, type, text, url, alt }) => ({ id, type, text: text || "", ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
+    content: blocks.map(({ id, type, text, url, alt, format }) => ({ id, type, text: text || "", ...(format ? { format } : {}), ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
     updated_at: new Date().toISOString(),
     published_at: publishedAt
   };
@@ -270,7 +269,7 @@ function renderPreview() {
       element = document.createElement("ul");
       (block.text || "").split("\n").filter(Boolean).forEach(line => { const li = document.createElement("li"); li.textContent = line; element.append(li); });
     } else element = document.createElement("p");
-    if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
+    if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);\n    else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
     content.append(element);
   });
 }
@@ -292,7 +291,7 @@ async function loadPost() {
   tagsInput.value = (data.tags || []).join(", ");
   excerptInput.value = data.excerpt || "";
   coverInput.value = data.cover_image || "";
-  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}) })) : [];
+  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}), ...(item.format ? { format: item.format } : {}) })) : [];
   if (!blocks.length) blocks = [makeBlock("paragraph")];
   renderAll();
   editorView.hidden = false;
