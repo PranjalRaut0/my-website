@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f5f1e9">
+  <title>Private Studio — Pranjal Raut</title>
+  <link rel="stylesheet" href="/studio/studio.css">
+</head>
+<body>
+  <main class="studio-shell">
+    <a class="wordmark" href="/">PR<span>.</span></a>
+    <section class="login-card" aria-labelledby="page-title">
+      <p class="eyebrow">Private workspace</p>
+      <h1 id="page-title">Your writing desk.</h1>
+      <p class="intro">A quiet place for unfinished ideas, research notes, and stories that are still taking shape.</p>
+
+      <form id="login-form">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button id="login-button" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+        <p id="login-message" class="message" role="status" aria-live="polite"></p>
+      </form>
+
+      <div id="session-panel" class="session-panel" hidden>
+        <p class="signed-in-label">Signed in</p>
+        <p id="signed-in-email" class="signed-in-email"></p>
+        <p class="message">Your account is connected. The writing dashboard will be added in the next step.</p>
+        <button id="signout-button" class="secondary-button" type="button">Sign out</button>
+      </div>
+    </section>
+    <p class="back-link"><a href="/notes.html">← Back to Writing</a></p>
+    <footer>Private workspace · Pranjal Raut</footer>
+  </main>
+  <script type="module" src="/studio/studio.js"></script>
+</body>
+</html>
