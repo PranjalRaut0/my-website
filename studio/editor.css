@@ -51,3 +51,12 @@
 .global-format-toolbar button:hover{background:var(--ink);color:white;border-color:var(--ink)}
 .format-hint{align-self:center;margin-left:6px;color:var(--muted);font-size:.66rem}
 @media(max-width:520px){.global-format-toolbar{top:52px}.format-hint{flex-basis:100%;margin:2px 0 0}}
+
+/* Keep formatting actions in a single horizontal row. */
+.global-format-toolbar{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:6px;width:max-content;max-width:100%;overflow-x:auto}
+.global-format-toolbar button{flex:0 0 auto;white-space:nowrap}
+.global-format-toolbar .format-hint{flex:0 0 auto;white-space:nowrap}
+@media(max-width:520px){
+  .global-format-toolbar{width:100%;flex-wrap:wrap;overflow-x:visible}
+  .global-format-toolbar .format-hint{flex-basis:100%;white-space:normal}
+}
