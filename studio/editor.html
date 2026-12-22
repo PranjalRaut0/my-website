@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f5f1e9">
+  <title>Write — Private Studio</title>
+  <link rel="stylesheet" href="/studio/studio.css">
+  <link rel="stylesheet" href="/studio/editor.css">
+</head>
+<body class="editor-page">
+  <main class="editor-shell">
+    <header class="editor-topbar">
+      <a class="wordmark" href="/studio/">PR<span>.</span></a>
+      <div class="save-indicator" id="save-indicator" role="status">Loading draft…</div>
+      <div class="top-actions">
+        <button id="preview-button" class="text-button" type="button">Preview</button>
+        <button id="back-button" class="text-button" type="button">← Dashboard</button>
+      </div>
+    </header>
+
+    <section id="editor-view" class="editor-layout" hidden>
+      <div class="editor-main">
+        <label class="field-label" for="post-title">Title</label>
+        <textarea id="post-title" class="title-input" rows="1" placeholder="Your title…" maxlength="180"></textarea>
+        <label class="field-label" for="post-subtitle">Subtitle <span>Optional</span></label>
+        <input id="post-subtitle" class="subtitle-input" type="text" maxlength="240" placeholder="A little more about this piece…">
+
+        <div class="writing-toolbar" role="toolbar" aria-label="Insert a writing block">
+          <span class="toolbar-label">Add block</span>
+          <button type="button" data-add="paragraph">Text</button>
+          <button type="button" data-add="heading">Heading</button>
+          <button type="button" data-add="quote">Quote</button>
+          <button type="button" data-add="list">List</button>
+          <button type="button" data-add="code">Code</button>
+          <button type="button" data-add="image">Image</button>
+          <button type="button" data-add="link">Link</button>
+        </div>
+        <div id="block-canvas" class="block-canvas" aria-label="Article content"></div>
+        <button id="append-paragraph" class="append-block" type="button">＋ Add a paragraph</button>
+      </div>
+
+      <aside class="editor-sidebar">
+        <div class="sidebar-card">
+          <p class="eyebrow">Publishing</p>
+          <label class="field-label" for="post-status">Status</label>
+          <select id="post-status">
+            <option value="idea">Idea</option>
+            <option value="draft">Draft</option>
+            <option value="ready">Ready to publish</option>
+            <option value="published">Published</option>
+          </select>
+          <label class="field-label" for="post-category">Category</label>
+          <input id="post-category" type="text" maxlength="60" placeholder="Notes">
+          <label class="field-label" for="post-tags">Tags <span>Comma separated</span></label>
+          <input id="post-tags" type="text" placeholder="research, AI, ideas">
+          <label class="field-label" for="post-excerpt">Excerpt</label>
+          <textarea id="post-excerpt" rows="4" maxlength="400" placeholder="A short description for the Writing page…"></textarea>
+          <label class="field-label" for="post-cover">Cover image URL</label>
+          <input id="post-cover" type="url" placeholder="https://…">
+          <p class="sidebar-note">Changes save automatically. Publishing will make this post publicly visible.</p>
+        </div>
+      </aside>
+    </section>
+
+    <section id="preview-view" class="preview-view" hidden>
+      <div class="preview-topline"><span>Reader preview</span><button id="close-preview" class="text-button" type="button">← Back to editor</button></div>
+      <article class="article-preview">
+        <p id="preview-category" class="preview-category"></p>
+        <h1 id="preview-title">Untitled</h1>
+        <p id="preview-subtitle" class="preview-subtitle"></p>
+        <img id="preview-cover" class="preview-cover" alt="" hidden>
+        <div id="preview-content" class="preview-content"></div>
+      </article>
+    </section>
+
+    <section id="editor-error" class="editor-error" hidden>
+      <h1>Couldn't open this piece.</h1>
+      <p id="error-message">The post may not exist or you may not have permission to edit it.</p>
+      <a href="/studio/">Return to your dashboard →</a>
+    </section>
+  </main>
+  <script type="module" src="/studio/editor.js"></script>
+</body>
+</html>
