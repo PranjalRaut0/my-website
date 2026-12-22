@@ -60,3 +60,6 @@
   .global-format-toolbar{width:100%;flex-wrap:wrap;overflow-x:visible}
   .global-format-toolbar .format-hint{flex-basis:100%;white-space:normal}
 }
+
+.global-format-toolbar .toolbar-divider{height:22px;flex:0 0 1px;background:var(--line);margin:0 4px}
+.global-format-toolbar button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:white}
