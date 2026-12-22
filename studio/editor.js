@@ -301,17 +301,24 @@ function renderPreview() {
     else if (block.type === "image") {
       element = document.createElement("figure");
       const img = document.createElement("img");
-      img.src = block.url || "";
+      img.src = safeHttpUrl(block.url) || "";
       img.alt = block.alt || "";
       element.append(img);
       if (block.text) { const caption = document.createElement("figcaption"); caption.textContent = block.text; element.append(caption); }
     } else if (block.type === "link") {
       element = document.createElement("p");
       const a = document.createElement("a");
-      a.href = block.url || "#"; a.textContent = block.text || block.url || "Link"; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.href = safeHttpUrl(block.url) || "#";
+      a.textContent = block.text || block.url || "Link";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
       element.append(a);
-    } else if (block.type === "list") {\n      element = document.createElement("div");\n    } else element = document.createElement("p");
-    if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);\n    else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";\n    content.append(element);
+    } else if (block.type === "list") element = document.createElement("div");
+    else element = document.createElement("p");
+
+    if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);
+    else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
+    content.append(element);
   });
 }
 
