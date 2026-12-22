@@ -58,12 +58,12 @@ function sanitizeRichHTML(value) {
     [...node.childNodes].forEach(child => {
       if (child.nodeType === Node.TEXT_NODE) return;
       if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); return; }
-      if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
+      if (!allowed.has(child.tagName)) { clean(child); child.replaceWith(...child.childNodes); return; }
       if (child.tagName === "A") {
         const href = safeHttpUrl(child.getAttribute("href") || "");
         [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
         if (href) { child.setAttribute("href", href); child.setAttribute("target", "_blank"); child.setAttribute("rel", "noopener noreferrer"); }
-        else child.replaceWith(...child.childNodes);
+        else { clean(child); child.replaceWith(...child.childNodes); return; }
       } else [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
       clean(child);
     });
