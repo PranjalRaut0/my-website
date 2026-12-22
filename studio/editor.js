@@ -46,8 +46,7 @@ function safeHttpUrl(value) {
 }
 
 function slugify(value) {
-  return value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "writing";
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "writing";
 }
 
 
@@ -69,7 +68,7 @@ function renderBlock(block, focus = false) {
   if (block.type === "image") {
     const image = document.createElement("img");
     image.className = "block-image";
-    image.src = block.url || "";
+    image.src = safeHttpUrl(block.url) || "";
     image.alt = block.alt || "";
     image.hidden = !block.url;
     const caption = document.createElement("div");
@@ -84,7 +83,9 @@ function renderBlock(block, focus = false) {
     change.addEventListener("click", () => {
       const url = prompt("Paste an image URL", block.url || "");
       if (url === null) return;
-      block.url = url.trim();
+      const safeUrl = safeHttpUrl(url.trim());
+      if (!safeUrl) { alert("Please use a valid HTTP or HTTPS image URL."); return; }
+      block.url = safeUrl;
       image.src = block.url;
       image.hidden = !block.url;
       scheduleSave();
@@ -93,7 +94,7 @@ function renderBlock(block, focus = false) {
   } else if (block.type === "link") {
     const link = document.createElement("a");
     link.className = "block-link";
-    link.href = block.url || "#";
+    link.href = safeHttpUrl(block.url) || "#";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = block.text || block.url || "Link";
@@ -159,13 +160,17 @@ function addBlock(type) {
   if (type === "image") {
     const url = prompt("Paste an image URL (https://…)");
     if (!url) return;
-    blocks.push({ ...makeBlock("image"), url: url.trim(), alt: "" });
+    const safeUrl = safeHttpUrl(url.trim());
+    if (!safeUrl) { alert("Please use a valid HTTP or HTTPS image URL."); return; }
+    blocks.push({ ...makeBlock("image"), url: safeUrl, alt: "" });
   } else if (type === "link") {
     const label = prompt("Link text");
     if (!label) return;
     const url = prompt("Paste the full link URL (https://…)");
     if (!url) return;
-    blocks.push({ ...makeBlock("link", label.trim()), url: url.trim() });
+    const safeUrl = safeHttpUrl(url.trim());
+    if (!safeUrl) { alert("Please use a valid HTTP or HTTPS link URL."); return; }
+    blocks.push({ ...makeBlock("link", label.trim()), url: safeUrl });
   } else {
     blocks.push(makeBlock(type));
   }
@@ -179,8 +184,10 @@ function editLink(block) {
   if (label === null) return;
   const url = prompt("Link URL", block.url || "");
   if (url === null) return;
+  const safeUrl = safeHttpUrl(url.trim());
+  if (!safeUrl) { alert("Please use a valid HTTP or HTTPS link URL."); return; }
   block.text = label;
-  block.url = url;
+  block.url = safeUrl;
   renderAll();
   scheduleSave();
 }
@@ -198,7 +205,7 @@ function collectFields() {
     category: categoryInput.value.trim() || "Notes",
     tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
     excerpt: excerptInput.value.trim() || null,
-    cover_image: coverInput.value.trim() || null,
+    cover_image: safeHttpUrl(coverInput.value.trim()) || null,
     content: blocks.map(({ id, type, text, url, alt }) => ({ id, type, text: text || "", ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
     updated_at: new Date().toISOString(),
     published_at: publishedAt
@@ -236,7 +243,7 @@ function renderPreview() {
   document.querySelector("#preview-title").textContent = titleInput.value || "Untitled";
   document.querySelector("#preview-subtitle").textContent = subtitleInput.value;
   const cover = document.querySelector("#preview-cover");
-  cover.src = coverInput.value;
+  cover.src = safeHttpUrl(coverInput.value.trim()) || "";
   cover.hidden = !coverInput.value;
   const content = document.querySelector("#preview-content");
   content.replaceChildren();
