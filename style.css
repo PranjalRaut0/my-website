@@ -136,3 +136,62 @@ footer p{font-size:.8rem;margin:8px 0 0}
 .simulation-showcase{max-width:900px;padding:18px;background:var(--paper);border:1px solid var(--line)}
 .simulation-showcase img{max-height:620px;object-fit:contain}
 @media(max-width:740px){.hero-portrait{max-width:220px}.simulation-showcase{padding:10px}}
+
+
+/* Refined image scale and alignment */
+.hero-aside .hero-portrait{
+  width:100%;
+  max-width:164px;
+  aspect-ratio:4/5;
+  height:auto;
+  object-fit:cover;
+  object-position:center 25%;
+  margin:0 0 22px;
+}
+.witchcraft-image{
+  width:88px;
+  max-width:88px;
+  margin:14px 0 0;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+.witchcraft-image img{
+  display:block;
+  width:100%;
+  max-height:88px;
+  padding:0;
+  object-fit:contain;
+  background:transparent;
+}
+.witchcraft-image figcaption{display:none}
+.fourth-seat-image{
+  width:100%;
+  max-width:380px;
+  margin:22px 0 0;
+}
+.fourth-seat-image img{
+  display:block;
+  width:100%;
+  aspect-ratio:16/9;
+  height:auto;
+  max-height:none;
+  object-fit:cover;
+}
+.simulation-showcase{
+  width:100%;
+  max-width:620px;
+  margin:24px 0 8px;
+  padding:12px;
+}
+.simulation-showcase img{
+  width:100%;
+  height:auto;
+  max-height:420px;
+  object-fit:contain;
+}
+@media(max-width:740px){
+  .hero-aside .hero-portrait{max-width:148px}
+  .fourth-seat-image{max-width:100%}
+  .simulation-showcase{max-width:100%;padding:8px}
+}
