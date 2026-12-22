@@ -73,7 +73,9 @@
           <textarea id="post-excerpt" rows="4" maxlength="400" placeholder="A short description for the Writing page…"></textarea>
           <label class="field-label" for="post-cover">Cover image URL</label>
           <input id="post-cover" type="url" placeholder="https://…">
-          <p class="sidebar-note">Changes save automatically. Publishing will make this post publicly visible.</p>
+          <input id="cover-image-file" class="image-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          <button id="upload-cover-button" class="upload-image-button" type="button">Upload cover image</button>
+          <p class="sidebar-note">Uploaded images use public URLs, even while this post is a draft. Only your account can upload or delete them. Changes save automatically.</p>
         </div>
       </aside>
     </section>
