@@ -97,11 +97,21 @@ function appendBlock(container, block) {
   } else if (block.type === "list") {
     element = document.createElement("div");
     if (block.format === "html") element.innerHTML = sanitizeRichHTML(block.text || "");
-    else element.innerHTML = `<ul>${(block.text || "").split("\\n").filter(Boolean).map(line => `<li>${escapeHTML(line)}</li>`).join("")}</ul>`;
+    else {
+      const list = document.createElement("ul");
+      (block.text || "").split("\n").filter(Boolean).forEach(line => {
+        const item = document.createElement("li");
+        item.textContent = line;
+        list.append(item);
+      });
+      element.append(list);
+    }
     container.append(element);
     return;
   } else element = document.createElement("p");
-  element.textContent = block.text || "";
+
+  if (block.format === "html") element.innerHTML = sanitizeRichHTML(block.text || "");
+  else element.textContent = block.text || "";
   container.append(element);
 }
 
