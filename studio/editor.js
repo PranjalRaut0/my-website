@@ -1,0 +1,297 @@
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SUPABASE_URL = "https://pkrovnrhbcxxjkpovpwk.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_g3WoRQZpDSRsoTlSPXeUEg_wEaK5j5g";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const params = new URLSearchParams(location.search);
+const postId = params.get("id");
+const editorView = document.querySelector("#editor-view");
+const previewView = document.querySelector("#preview-view");
+const errorView = document.querySelector("#editor-error");
+const errorMessage = document.querySelector("#error-message");
+const canvas = document.querySelector("#block-canvas");
+const titleInput = document.querySelector("#post-title");
+const subtitleInput = document.querySelector("#post-subtitle");
+const statusInput = document.querySelector("#post-status");
+const categoryInput = document.querySelector("#post-category");
+const tagsInput = document.querySelector("#post-tags");
+const excerptInput = document.querySelector("#post-excerpt");
+const coverInput = document.querySelector("#post-cover");
+const saveIndicator = document.querySelector("#save-indicator");
+
+let blocks = [];
+let saveTimer = null;
+let saving = false;
+let pendingSave = false;
+let loaded = false;
+
+function setSaveState(message, isError = false) {
+  saveIndicator.textContent = message;
+  saveIndicator.classList.toggle("error", isError);
+  saveIndicator.classList.toggle("saving", message === "Saving…");
+}
+
+function showError(message) {
+  editorView.hidden = true;
+  previewView.hidden = true;
+  errorView.hidden = false;
+  errorMessage.textContent = message;
+}
+
+function makeBlock(type, text = "") {
+  return { id: crypto.randomUUID(), type, text };
+}
+
+function renderBlock(block, focus = false) {
+  const wrapper = document.createElement("section");
+  wrapper.className = "editor-block";
+  wrapper.dataset.type = block.type;
+  wrapper.dataset.id = block.id;
+
+  const kind = document.createElement("div");
+  kind.className = "block-kind";
+  kind.textContent = block.type;
+  wrapper.append(kind);
+
+  if (block.type === "image") {
+    const image = document.createElement("img");
+    image.className = "block-image";
+    image.src = block.url || "";
+    image.alt = block.alt || "";
+    image.hidden = !block.url;
+    const caption = document.createElement("div");
+    caption.className = "block-text";
+    caption.contentEditable = "true";
+    caption.dataset.placeholder = "Image caption (optional)";
+    caption.textContent = block.text || "";
+    caption.addEventListener("input", () => { block.text = caption.textContent; scheduleSave(); });
+    const change = document.createElement("button");
+    change.type = "button";
+    change.textContent = "Change image URL";
+    change.addEventListener("click", () => {
+      const url = prompt("Paste an image URL", block.url || "");
+      if (url === null) return;
+      block.url = url.trim();
+      image.src = block.url;
+      image.hidden = !block.url;
+      scheduleSave();
+    });
+    wrapper.append(image, caption, change);
+  } else if (block.type === "link") {
+    const link = document.createElement("a");
+    link.className = "block-link";
+    link.href = block.url || "#";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = block.text || block.url || "Link";
+    wrapper.append(link);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit link";
+    edit.addEventListener("click", () => editLink(block));
+    wrapper.append(edit);
+  } else {
+    const content = document.createElement("div");
+    content.className = "block-text";
+    content.contentEditable = "true";
+    content.spellcheck = true;
+    content.dataset.placeholder = block.type === "code" ? "Write or paste code…" : block.type === "quote" ? "Write a quotation…" : block.type === "heading" ? "Section heading" : block.type === "list" ? "One item per line…" : "Start writing…";
+    content.textContent = block.text || "";
+    content.addEventListener("input", () => {
+      block.text = content.textContent;
+      scheduleSave();
+    });
+    wrapper.append(content);
+  }
+
+  const tools = document.createElement("div");
+  tools.className = "block-tools";
+  const up = document.createElement("button");
+  up.type = "button"; up.textContent = "↑"; up.title = "Move block up";
+  up.addEventListener("click", () => moveBlock(block.id, -1));
+  const down = document.createElement("button");
+  down.type = "button"; down.textContent = "↓"; down.title = "Move block down";
+  down.addEventListener("click", () => moveBlock(block.id, 1));
+  const remove = document.createElement("button");
+  remove.type = "button"; remove.textContent = "×"; remove.title = "Delete block";
+  remove.addEventListener("click", () => {
+    blocks = blocks.filter(item => item.id !== block.id);
+    renderAll();
+    scheduleSave();
+  });
+  tools.append(up, down, remove);
+  wrapper.append(tools);
+  canvas.append(wrapper);
+  if (focus) {
+    const editable = wrapper.querySelector("[contenteditable=true]");
+    editable?.focus();
+  }
+}
+
+function renderAll() {
+  canvas.replaceChildren();
+  blocks.forEach(block => renderBlock(block));
+}
+
+function moveBlock(id, direction) {
+  const index = blocks.findIndex(block => block.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= blocks.length) return;
+  [blocks[index], blocks[target]] = [blocks[target], blocks[index]];
+  renderAll();
+  scheduleSave();
+}
+
+function addBlock(type) {
+  if (type === "image") {
+    const url = prompt("Paste an image URL (https://…)");
+    if (!url) return;
+    blocks.push({ ...makeBlock("image"), url: url.trim(), alt: "" });
+  } else if (type === "link") {
+    const label = prompt("Link text");
+    if (!label) return;
+    const url = prompt("Paste the full link URL (https://…)");
+    if (!url) return;
+    blocks.push({ ...makeBlock("link", label.trim()), url: url.trim() });
+  } else {
+    blocks.push(makeBlock(type));
+  }
+  renderAll();
+  canvas.lastElementChild?.querySelector("[contenteditable=true]")?.focus();
+  scheduleSave();
+}
+
+function editLink(block) {
+  const label = prompt("Link text", block.text || "");
+  if (label === null) return;
+  const url = prompt("Link URL", block.url || "");
+  if (url === null) return;
+  block.text = label;
+  block.url = url;
+  renderAll();
+  scheduleSave();
+}
+
+function collectFields() {
+  return {
+    title: titleInput.value.trim() || "Untitled",
+    subtitle: subtitleInput.value.trim() || null,
+    status: statusInput.value,
+    category: categoryInput.value.trim() || "Notes",
+    tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
+    excerpt: excerptInput.value.trim() || null,
+    cover_image: coverInput.value.trim() || null,
+    content: blocks.map(({ id, type, text, url, alt }) => ({ id, type, text: text || "", ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
+    updated_at: new Date().toISOString(),
+    ...(statusInput.value === "published" ? { published_at: new Date().toISOString() } : {})
+  };
+}
+
+async function saveNow() {
+  if (!loaded) return;
+  if (saving) { pendingSave = true; return; }
+  saving = true;
+  pendingSave = false;
+  setSaveState("Saving…");
+  const { error } = await supabase.from("posts").update(collectFields()).eq("id", postId);
+  saving = false;
+  if (error) {
+    setSaveState(error.message, true);
+    return;
+  }
+  setSaveState("All changes saved");
+  if (pendingSave) saveNow();
+}
+
+function scheduleSave() {
+  if (!loaded) return;
+  setSaveState("Unsaved changes");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 900);
+}
+
+function renderPreview() {
+  document.querySelector("#preview-category").textContent = categoryInput.value || "Notes";
+  document.querySelector("#preview-title").textContent = titleInput.value || "Untitled";
+  document.querySelector("#preview-subtitle").textContent = subtitleInput.value;
+  const cover = document.querySelector("#preview-cover");
+  cover.src = coverInput.value;
+  cover.hidden = !coverInput.value;
+  const content = document.querySelector("#preview-content");
+  content.replaceChildren();
+
+  blocks.forEach(block => {
+    let element;
+    if (block.type === "heading") element = document.createElement("h2");
+    else if (block.type === "quote") element = document.createElement("blockquote");
+    else if (block.type === "code") element = document.createElement("pre");
+    else if (block.type === "image") {
+      element = document.createElement("figure");
+      const img = document.createElement("img");
+      img.src = block.url || "";
+      img.alt = block.alt || "";
+      element.append(img);
+      if (block.text) { const caption = document.createElement("figcaption"); caption.textContent = block.text; element.append(caption); }
+    } else if (block.type === "link") {
+      element = document.createElement("p");
+      const a = document.createElement("a");
+      a.href = block.url || "#"; a.textContent = block.text || block.url || "Link"; a.target = "_blank"; a.rel = "noopener noreferrer";
+      element.append(a);
+    } else if (block.type === "list") {
+      element = document.createElement("ul");
+      (block.text || "").split("\n").filter(Boolean).forEach(line => { const li = document.createElement("li"); li.textContent = line; element.append(li); });
+    } else element = document.createElement("p");
+    if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
+    content.append(element);
+  });
+}
+
+async function loadPost() {
+  if (!postId) { showError("No post was selected. Return to the dashboard and open a post."); return; }
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) { location.href = "/studio/"; return; }
+
+  const { data, error } = await supabase.from("posts").select("*").eq("id", postId).single();
+  if (error || !data) { showError(error?.message || "This post could not be found."); return; }
+
+  titleInput.value = data.title || "";
+  subtitleInput.value = data.subtitle || "";
+  statusInput.value = data.status || "idea";
+  categoryInput.value = data.category || "Notes";
+  tagsInput.value = (data.tags || []).join(", ");
+  excerptInput.value = data.excerpt || "";
+  coverInput.value = data.cover_image || "";
+  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}) })) : [];
+  if (!blocks.length) blocks = [makeBlock("paragraph")];
+  renderAll();
+  editorView.hidden = false;
+  loaded = true;
+  setSaveState("All changes saved");
+}
+
+document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => addBlock(button.dataset.add)));
+document.querySelector("#append-paragraph").addEventListener("click", () => addBlock("paragraph"));
+[titleInput, subtitleInput, statusInput, categoryInput, tagsInput, excerptInput, coverInput].forEach(input => {
+  input.addEventListener("input", scheduleSave);
+  input.addEventListener("change", scheduleSave);
+});
+document.querySelector("#preview-button").addEventListener("click", () => {
+  if (!loaded) return;
+  renderPreview();
+  editorView.hidden = true;
+  previewView.hidden = false;
+});
+document.querySelector("#close-preview").addEventListener("click", () => {
+  previewView.hidden = true;
+  editorView.hidden = false;
+});
+document.querySelector("#back-button").addEventListener("click", () => { location.href = "/studio/"; });
+window.addEventListener("beforeunload", event => {
+  if (saveIndicator.textContent === "Unsaved changes" || saveIndicator.textContent === "Saving…") {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+
+loadPost();
