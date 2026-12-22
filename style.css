@@ -122,3 +122,17 @@ footer p{font-size:.8rem;margin:8px 0 0}
 .condition-grid p{font-size:.78rem;margin:0}
 @media(max-width:740px){.system-map{grid-template-columns:1fr 1fr}.system-figure figcaption{display:block}.system-figure figcaption>span:last-child{display:block;margin-top:5px}.condition-grid{grid-template-columns:1fr}}
 @media(max-width:430px){.system-map{grid-template-columns:1fr}}
+
+
+/* Project and journey imagery */
+.hero-portrait{display:block;width:100%;max-width:270px;aspect-ratio:3/4;object-fit:cover;object-position:center 28%;margin:0 0 24px;background:var(--paper)}
+.journey-image,.simulation-showcase{margin:28px 0 8px}
+.journey-image img,.simulation-showcase img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain;background:var(--paper)}
+.journey-image figcaption,.simulation-showcase figcaption{margin-top:10px;color:var(--muted);font-size:.74rem;letter-spacing:.02em}
+.witchcraft-image{max-width:460px}
+.witchcraft-image img{max-height:300px;object-fit:contain;padding:22px}
+.fourth-seat-image{max-width:720px}
+.fourth-seat-image img{aspect-ratio:16/9;object-fit:cover}
+.simulation-showcase{max-width:900px;padding:18px;background:var(--paper);border:1px solid var(--line)}
+.simulation-showcase img{max-height:620px;object-fit:contain}
+@media(max-width:740px){.hero-portrait{max-width:220px}.simulation-showcase{padding:10px}}
