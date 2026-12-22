@@ -16,6 +16,50 @@ function safeHttpUrl(value) {
   } catch { return ""; }
 }
 
+function sanitizeRichHTML(value) {
+  const parsed = new DOMParser().parseFromString(String(value || ""), "text/html");
+  const allowed = new Set(["B", "STRONG", "I", "EM", "A", "UL", "OL", "LI", "BR"]);
+  function clean(node) {
+    [...node.childNodes].forEach(child => {
+      if (child.nodeType === Node.TEXT_NODE) return;
+      if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); return; }
+      if (!allowed.has(child.tagName)) { clean(child); child.replaceWith(...child.childNodes); return; }
+      if (child.tagName === "A") {
+        const href = safeHttpUrl(child.getAttribute("href") || "");
+        [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+        if (href) { child.setAttribute("href", href); child.setAttribute("target", "_blank"); child.setAttribute("rel", "noopener noreferrer"); }
+        else { clean(child); child.replaceWith(...child.childNodes); return; }
+      } else [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+      clean(child);
+    });
+  }
+  clean(parsed.body);
+  return parsed.body.innerHTML;
+}
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
+}
+function blockHTML(block) {
+  if (block.format === "html") return sanitizeRichHTML(block.text || "");
+  if (block.type === "list") return `<ul>${(block.text || "").split("\n").filter(Boolean).map(item => `<li>${escapeHTML(item)}</li>`).join("") || "<li><br></li>"}</ul>`;
+  return escapeHTML(block.text || "");
+}
+function addFormattingControls(wrapper, content, block) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "inline-format-toolbar";
+  [["B","Bold","bold"],["I","Italic","italic"],["• List","Bullet list","insertUnorderedList"],["1. List","Numbered list","insertOrderedList"]].forEach(([label,title,command]) => {
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = label; button.title = title; button.setAttribute("aria-label",title);
+    button.addEventListener("mousedown", event => event.preventDefault());
+    button.addEventListener("click", () => { content.focus(); document.execCommand(command,false); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+    toolbar.append(button);
+  });
+  const link = document.createElement("button");
+  link.type="button"; link.textContent="Link"; link.title="Insert link";
+  link.addEventListener("mousedown",event=>event.preventDefault());
+  link.addEventListener("click",()=>{ content.focus(); const value=prompt("Paste the link URL (https://…)"); if(!value)return; const url=safeHttpUrl(value.trim()); if(!url){alert("Please use a valid HTTP or HTTPS link URL.");return;} document.execCommand("createLink",false,url); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+  toolbar.append(link); wrapper.append(toolbar);
+}
 function formatDate(value) {
   if (!value) return "";
   return new Intl.DateTimeFormat("en", { year: "numeric", month: "long", day: "numeric" }).format(new Date(value));
@@ -51,16 +95,23 @@ function appendBlock(container, block) {
     container.append(element);
     return;
   } else if (block.type === "list") {
-    element = document.createElement("ul");
-    (block.text || "").split("\n").filter(Boolean).forEach(line => {
-      const item = document.createElement("li");
-      item.textContent = line;
-      element.append(item);
-    });
+    element = document.createElement("div");
+    if (block.format === "html") element.innerHTML = sanitizeRichHTML(block.text || "");
+    else {
+      const list = document.createElement("ul");
+      (block.text || "").split("\n").filter(Boolean).forEach(line => {
+        const item = document.createElement("li");
+        item.textContent = line;
+        list.append(item);
+      });
+      element.append(list);
+    }
     container.append(element);
     return;
   } else element = document.createElement("p");
-  element.textContent = block.text || "";
+
+  if (block.format === "html") element.innerHTML = sanitizeRichHTML(block.text || "");
+  else element.textContent = block.text || "";
   container.append(element);
 }
 

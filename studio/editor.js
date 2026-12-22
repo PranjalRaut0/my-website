@@ -51,8 +51,53 @@ function slugify(value) {
 }
 
 
+function sanitizeRichHTML(value) {
+  const parsed = new DOMParser().parseFromString(String(value || ""), "text/html");
+  const allowed = new Set(["B", "STRONG", "I", "EM", "A", "UL", "OL", "LI", "BR"]);
+  function clean(node) {
+    [...node.childNodes].forEach(child => {
+      if (child.nodeType === Node.TEXT_NODE) return;
+      if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); return; }
+      if (!allowed.has(child.tagName)) { clean(child); child.replaceWith(...child.childNodes); return; }
+      if (child.tagName === "A") {
+        const href = safeHttpUrl(child.getAttribute("href") || "");
+        [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+        if (href) { child.setAttribute("href", href); child.setAttribute("target", "_blank"); child.setAttribute("rel", "noopener noreferrer"); }
+        else { clean(child); child.replaceWith(...child.childNodes); return; }
+      } else [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+      clean(child);
+    });
+  }
+  clean(parsed.body);
+  return parsed.body.innerHTML;
+}
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
+}
+function blockHTML(block) {
+  if (block.format === "html") return sanitizeRichHTML(block.text || "");
+  if (block.type === "list") return `<ul>${(block.text || "").split("\n").filter(Boolean).map(item => `<li>${escapeHTML(item)}</li>`).join("") || "<li><br></li>"}</ul>`;
+  return escapeHTML(block.text || "");
+}
+function addFormattingControls(wrapper, content, block) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "inline-format-toolbar";
+  [["B","Bold","bold"],["I","Italic","italic"],["• List","Bullet list","insertUnorderedList"],["1. List","Numbered list","insertOrderedList"]].forEach(([label,title,command]) => {
+    const button = document.createElement("button");
+    button.type="button"; button.textContent=label; button.title=title; button.setAttribute("aria-label",title);
+    button.addEventListener("mousedown",event=>event.preventDefault());
+    button.addEventListener("click",()=>{ content.focus(); document.execCommand(command,false); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+    toolbar.append(button);
+  });
+  const link = document.createElement("button");
+  link.type="button"; link.textContent="Link"; link.title="Insert link";
+  link.addEventListener("mousedown",event=>event.preventDefault());
+  link.addEventListener("click",()=>{ content.focus(); const value=prompt("Paste the link URL (https://…)"); if(!value)return; const url=safeHttpUrl(value.trim()); if(!url){alert("Please use a valid HTTP or HTTPS link URL.");return;} document.execCommand("createLink",false,url); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+  toolbar.append(link); wrapper.append(toolbar);
+}
+
 function makeBlock(type, text = "") {
-  return { id: crypto.randomUUID(), type, text };
+  return { id: crypto.randomUUID(), type, text, ...( ["paragraph","heading","quote","list"].includes(type) ? { format: "html" } : {}) };
 }
 
 function renderBlock(block, focus = false) {
@@ -111,12 +156,11 @@ function renderBlock(block, focus = false) {
     content.contentEditable = "true";
     content.spellcheck = true;
     content.dataset.placeholder = block.type === "code" ? "Write or paste code…" : block.type === "quote" ? "Write a quotation…" : block.type === "heading" ? "Section heading" : block.type === "list" ? "One item per line…" : "Start writing…";
-    content.textContent = block.text || "";
-    content.addEventListener("input", () => {
-      block.text = content.textContent;
-      scheduleSave();
-    });
+    if (block.format === "html" || block.type === "list") content.innerHTML = blockHTML(block);
+    else content.textContent = block.text || "";
+    content.addEventListener("input", () => { if (block.type === "code") block.text = content.textContent; else { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); } scheduleSave(); });
     wrapper.append(content);
+    if (["paragraph", "heading", "quote", "list"].includes(block.type)) addFormattingControls(wrapper, content, block);
   }
 
   const tools = document.createElement("div");
@@ -207,7 +251,7 @@ function collectFields() {
     tags: tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
     excerpt: excerptInput.value.trim() || null,
     cover_image: safeHttpUrl(coverInput.value.trim()) || null,
-    content: blocks.map(({ id, type, text, url, alt }) => ({ id, type, text: text || "", ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
+    content: blocks.map(({ id, type, text, url, alt, format }) => ({ id, type, text: text || "", ...(format ? { format } : {}), ...(url ? { url } : {}), ...(alt ? { alt } : {}) })),
     updated_at: new Date().toISOString(),
     published_at: publishedAt
   };
@@ -257,20 +301,23 @@ function renderPreview() {
     else if (block.type === "image") {
       element = document.createElement("figure");
       const img = document.createElement("img");
-      img.src = block.url || "";
+      img.src = safeHttpUrl(block.url) || "";
       img.alt = block.alt || "";
       element.append(img);
       if (block.text) { const caption = document.createElement("figcaption"); caption.textContent = block.text; element.append(caption); }
     } else if (block.type === "link") {
       element = document.createElement("p");
       const a = document.createElement("a");
-      a.href = block.url || "#"; a.textContent = block.text || block.url || "Link"; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.href = safeHttpUrl(block.url) || "#";
+      a.textContent = block.text || block.url || "Link";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
       element.append(a);
-    } else if (block.type === "list") {
-      element = document.createElement("ul");
-      (block.text || "").split("\n").filter(Boolean).forEach(line => { const li = document.createElement("li"); li.textContent = line; element.append(li); });
-    } else element = document.createElement("p");
-    if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
+    } else if (block.type === "list") element = document.createElement("div");
+    else element = document.createElement("p");
+
+    if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);
+    else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
     content.append(element);
   });
 }
@@ -292,7 +339,7 @@ async function loadPost() {
   tagsInput.value = (data.tags || []).join(", ");
   excerptInput.value = data.excerpt || "";
   coverInput.value = data.cover_image || "";
-  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}) })) : [];
+  blocks = Array.isArray(data.content) ? data.content.map(item => ({ id: item.id || crypto.randomUUID(), type: item.type || "paragraph", text: item.text || "", ...(item.url ? { url: item.url } : {}), ...(item.alt ? { alt: item.alt } : {}), ...(item.format ? { format: item.format } : {}) })) : [];
   if (!blocks.length) blocks = [makeBlock("paragraph")];
   renderAll();
   editorView.hidden = false;
