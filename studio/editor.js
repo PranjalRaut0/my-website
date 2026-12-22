@@ -39,7 +39,11 @@ function showError(message) {
   errorMessage.textContent = message;
 }
 
-function safeHttpUrl(value) {\n  try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; }\n}\n\nfunction makeBlock(type, text = "") {
+function safeHttpUrl(value) {
+  try { const url = new URL(value); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; }
+}
+
+function makeBlock(type, text = "") {
   return { id: crypto.randomUUID(), type, text };
 }
 
