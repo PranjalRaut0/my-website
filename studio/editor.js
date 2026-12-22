@@ -79,22 +79,64 @@ function blockHTML(block) {
   if (block.type === "list") return `<ul>${(block.text || "").split("\n").filter(Boolean).map(item => `<li>${escapeHTML(item)}</li>`).join("") || "<li><br></li>"}</ul>`;
   return escapeHTML(block.text || "");
 }
-function addFormattingControls(wrapper, content, block) {
-  const toolbar = document.createElement("div");
-  toolbar.className = "inline-format-toolbar";
-  [["B","Bold","bold"],["I","Italic","italic"],["• List","Bullet list","insertUnorderedList"],["1. List","Numbered list","insertOrderedList"]].forEach(([label,title,command]) => {
-    const button = document.createElement("button");
-    button.type="button"; button.textContent=label; button.title=title; button.setAttribute("aria-label",title);
-    button.addEventListener("mousedown",event=>event.preventDefault());
-    button.addEventListener("click",()=>{ content.focus(); document.execCommand(command,false); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
-    toolbar.append(button);
-  });
-  const link = document.createElement("button");
-  link.type="button"; link.textContent="Link"; link.title="Insert link";
-  link.addEventListener("mousedown",event=>event.preventDefault());
-  link.addEventListener("click",()=>{ content.focus(); const value=prompt("Paste the link URL (https://…)"); if(!value)return; const url=safeHttpUrl(value.trim()); if(!url){alert("Please use a valid HTTP or HTTPS link URL.");return;} document.execCommand("createLink",false,url); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
-  toolbar.append(link); wrapper.append(toolbar);
+
+let activeEditable = null;
+let activeBlock = null;
+let savedTextRange = null;
+const formatToolbar = document.querySelector("#inline-format-toolbar");
+
+function rememberTextSelection() {
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount || !activeEditable) return;
+  const range = selection.getRangeAt(0);
+  if (activeEditable.contains(range.commonAncestorContainer)) {
+    savedTextRange = range.cloneRange();
+    formatToolbar.hidden = false;
+  }
 }
+
+canvas.addEventListener("focusin", event => {
+  const editable = event.target.closest("[contenteditable=true]");
+  if (!editable || editable.closest("[data-type=code]")) {
+    activeEditable = null;
+    activeBlock = null;
+    formatToolbar.hidden = true;
+    return;
+  }
+  activeEditable = editable;
+  activeBlock = blocks.find(item => item.id === editable.closest(".editor-block")?.dataset.id) || null;
+  formatToolbar.hidden = !activeBlock;
+});
+document.addEventListener("selectionchange", rememberTextSelection);
+
+function applyInlineFormat(command) {
+  if (!activeEditable || !activeBlock) return;
+  activeEditable.focus();
+  const selection = window.getSelection();
+  if (savedTextRange) {
+    selection.removeAllRanges();
+    selection.addRange(savedTextRange);
+  }
+  if (command === "link") {
+    const value = prompt("Paste the link URL (https://…)");
+    if (!value) return;
+    const url = safeHttpUrl(value.trim());
+    if (!url) { alert("Please use a valid HTTP or HTTPS link URL."); return; }
+    document.execCommand("createLink", false, url);
+  } else {
+    document.execCommand(command, false);
+  }
+  activeBlock.format = "html";
+  activeBlock.text = sanitizeRichHTML(activeEditable.innerHTML);
+  const currentSelection = window.getSelection();
+  if (currentSelection?.rangeCount) savedTextRange = currentSelection.getRangeAt(0).cloneRange();
+  scheduleSave();
+}
+
+formatToolbar.querySelectorAll("[data-format]").forEach(button => {
+  button.addEventListener("mousedown", event => event.preventDefault());
+  button.addEventListener("click", () => applyInlineFormat(button.dataset.format));
+});
 
 function makeBlock(type, text = "") {
   return { id: crypto.randomUUID(), type, text, ...( ["paragraph","heading","quote","list"].includes(type) ? { format: "html" } : {}) };
@@ -160,7 +202,6 @@ function renderBlock(block, focus = false) {
     else content.textContent = block.text || "";
     content.addEventListener("input", () => { if (block.type === "code") block.text = content.textContent; else { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); } scheduleSave(); });
     wrapper.append(content);
-    if (["paragraph", "heading", "quote", "list"].includes(block.type)) addFormattingControls(wrapper, content, block);
   }
 
   const tools = document.createElement("div");
