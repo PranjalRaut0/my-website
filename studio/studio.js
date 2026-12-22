@@ -4,46 +4,124 @@ const SUPABASE_URL = "https://pkrovnrhbcxxjkpovpwk.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_g3WoRQZpDSRsoTlSPXeUEg_wEaK5j5g";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
+const loginView = document.querySelector("#login-view");
+const dashboardView = document.querySelector("#dashboard-view");
 const form = document.querySelector("#login-form");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const loginButton = document.querySelector("#login-button");
-const message = document.querySelector("#login-message");
-const sessionPanel = document.querySelector("#session-panel");
+const loginMessage = document.querySelector("#login-message");
+const dashboardMessage = document.querySelector("#dashboard-message");
 const signedInEmail = document.querySelector("#signed-in-email");
 const signoutButton = document.querySelector("#signout-button");
+const refreshButton = document.querySelector("#refresh-button");
+const postsList = document.querySelector("#posts-list");
+const filterButtons = [...document.querySelectorAll("[data-filter]")];
 
-function showMessage(text, isError = false) {
-  message.textContent = text;
-  message.classList.toggle("error", isError);
-}
+let posts = [];
+let activeFilter = "all";
 
-function showSession(email) {
-  form.hidden = true;
-  sessionPanel.hidden = false;
-  signedInEmail.textContent = email || "Authenticated account";
+function setMessage(element, text, isError = false) {
+  element.textContent = text;
+  element.classList.toggle("error", isError);
 }
 
 function showLogin() {
-  form.hidden = false;
-  sessionPanel.hidden = true;
+  loginView.hidden = false;
+  dashboardView.hidden = true;
   passwordInput.value = "";
 }
 
-async function checkSession() {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) {
-    showMessage("Could not check your session. Please try signing in again.", true);
-    return;
-  }
-  if (data.session) showSession(data.session.user.email);
+function showDashboard(email) {
+  loginView.hidden = true;
+  dashboardView.hidden = false;
+  signedInEmail.textContent = email || "Authenticated account";
+  loadPosts();
 }
 
-form.addEventListener("submit", async (event) => {
+function formatDate(value) {
+  if (!value) return "Not dated";
+  return new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value));
+}
+
+function renderPosts() {
+  const visiblePosts = activeFilter === "all" ? posts : posts.filter(post => post.status === activeFilter);
+  postsList.replaceChildren();
+
+  if (!visiblePosts.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = activeFilter === "all"
+      ? "Your notebook is empty. Start by saving an idea or opening a draft."
+      : `No ${activeFilter === "ready" ? "ready-to-publish" : activeFilter} entries yet.`;
+    postsList.append(empty);
+    return;
+  }
+
+  visiblePosts.forEach(post => {
+    const row = document.createElement("article");
+    row.className = "post-row";
+    const details = document.createElement("div");
+    const title = document.createElement("div");
+    title.className = "post-title";
+    title.textContent = post.title || "Untitled";
+    const meta = document.createElement("p");
+    meta.className = "post-meta";
+    meta.textContent = `${post.category || "Notes"} · Updated ${formatDate(post.updated_at)}`;
+    details.append(title, meta);
+    const status = document.createElement("span");
+    status.className = "status-label";
+    status.textContent = post.status;
+    row.append(details, status);
+    postsList.append(row);
+  });
+}
+
+function renderCounts() {
+  ["idea", "draft", "ready", "published"].forEach(status => {
+    document.querySelector(`#count-${status}`).textContent = posts.filter(post => post.status === status).length;
+  });
+}
+
+async function loadPosts() {
+  setMessage(dashboardMessage, "Loading your writing…");
+  refreshButton.disabled = true;
+  const { data, error } = await supabase
+    .from("posts")
+    .select("id,title,category,status,updated_at,created_at")
+    .order("updated_at", { ascending: false });
+
+  refreshButton.disabled = false;
+  if (error) {
+    setMessage(dashboardMessage, error.message, true);
+    postsList.replaceChildren();
+    return;
+  }
+
+  posts = data || [];
+  renderCounts();
+  renderPosts();
+  setMessage(dashboardMessage, posts.length ? `${posts.length} entries in your notebook.` : "No entries yet.");
+}
+
+async function createEntry(status) {
+  const button = status === "idea" ? document.querySelector("#new-idea-button") : document.querySelector("#new-draft-button");
+  button.disabled = true;
+  const { error } = await supabase.from("posts").insert({ title: "Untitled", status }).select().single();
+  button.disabled = false;
+  if (error) {
+    setMessage(dashboardMessage, error.message, true);
+    return;
+  }
+  await loadPosts();
+  setMessage(dashboardMessage, status === "idea" ? "Idea saved. The editor is coming next." : "Draft created. The editor is coming next.");
+}
+
+form.addEventListener("submit", async event => {
   event.preventDefault();
   loginButton.disabled = true;
   loginButton.textContent = "Signing in…";
-  showMessage("");
+  setMessage(loginMessage, "");
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email: emailInput.value.trim(),
@@ -52,13 +130,11 @@ form.addEventListener("submit", async (event) => {
 
   loginButton.disabled = false;
   loginButton.innerHTML = 'Sign in <span aria-hidden="true">↗</span>';
-
   if (error) {
-    showMessage(error.message || "Sign-in failed. Please try again.", true);
+    setMessage(loginMessage, error.message || "Sign-in failed. Please try again.", true);
     return;
   }
-
-  showSession(data.user.email);
+  showDashboard(data.user.email);
 });
 
 signoutButton.addEventListener("click", async () => {
@@ -66,12 +142,32 @@ signoutButton.addEventListener("click", async () => {
   const { error } = await supabase.auth.signOut();
   signoutButton.disabled = false;
   if (error) {
-    const panelMessage = sessionPanel.querySelector(".message");
-    panelMessage.textContent = "Could not sign out. Please try again.";
+    setMessage(dashboardMessage, error.message, true);
     return;
   }
   showLogin();
-  showMessage("You have been signed out.");
 });
+
+refreshButton.addEventListener("click", loadPosts);
+document.querySelector("#new-idea-button").addEventListener("click", () => createEntry("idea"));
+document.querySelector("#new-draft-button").addEventListener("click", () => createEntry("draft"));
+
+filterButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    activeFilter = button.dataset.filter;
+    filterButtons.forEach(item => item.classList.toggle("active", item === button));
+    renderPosts();
+  });
+});
+
+async function checkSession() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) {
+    setMessage(loginMessage, error.message, true);
+    return;
+  }
+  if (data.session) showDashboard(data.session.user.email);
+  else showLogin();
+}
 
 checkSession();
