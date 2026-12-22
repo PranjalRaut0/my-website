@@ -310,12 +310,8 @@ function renderPreview() {
       const a = document.createElement("a");
       a.href = block.url || "#"; a.textContent = block.text || block.url || "Link"; a.target = "_blank"; a.rel = "noopener noreferrer";
       element.append(a);
-    } else if (block.type === "list") {
-      element = document.createElement("ul");
-      (block.text || "").split("\n").filter(Boolean).forEach(line => { const li = document.createElement("li"); li.textContent = line; element.append(li); });
-    } else element = document.createElement("p");
-    if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);\n    else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
-    content.append(element);
+    } else if (block.type === "list") {\n      element = document.createElement("div");\n    } else element = document.createElement("p");
+    if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);\n    else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";\n    content.append(element);
   });
 }
 
