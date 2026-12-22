@@ -10,12 +10,15 @@
 </head>
 <body>
   <main class="studio-shell">
-    <a class="wordmark" href="/">PR<span>.</span></a>
-    <section class="login-card" aria-labelledby="page-title">
+    <header class="studio-header">
+      <a class="wordmark" href="/">PR<span>.</span></a>
+      <span class="private-label">Private workspace</span>
+    </header>
+
+    <section id="login-view" class="login-card" aria-labelledby="page-title">
       <p class="eyebrow">Private workspace</p>
       <h1 id="page-title">Your writing desk.</h1>
       <p class="intro">A quiet place for unfinished ideas, research notes, and stories that are still taking shape.</p>
-
       <form id="login-form">
         <label for="email">Email address</label>
         <input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required>
@@ -24,15 +27,53 @@
         <button id="login-button" type="submit">Sign in <span aria-hidden="true">↗</span></button>
         <p id="login-message" class="message" role="status" aria-live="polite"></p>
       </form>
-
-      <div id="session-panel" class="session-panel" hidden>
-        <p class="signed-in-label">Signed in</p>
-        <p id="signed-in-email" class="signed-in-email"></p>
-        <p class="message">Your account is connected. The writing dashboard will be added in the next step.</p>
-        <button id="signout-button" class="secondary-button" type="button">Sign out</button>
-      </div>
     </section>
-    <p class="back-link"><a href="/notes.html">← Back to Writing</a></p>
+
+    <section id="dashboard-view" class="dashboard" hidden aria-labelledby="dashboard-title">
+      <div class="dashboard-heading">
+        <div>
+          <p class="eyebrow">Your private workspace</p>
+          <h1 id="dashboard-title">Good to have you back.</h1>
+          <p class="dashboard-intro">A working space for ideas that are still becoming something.</p>
+        </div>
+        <button id="signout-button" class="text-button" type="button">Sign out ↗</button>
+      </div>
+
+      <div class="welcome-line"><span>Signed in as</span><strong id="signed-in-email"></strong></div>
+
+      <section class="stats-grid" aria-label="Writing overview">
+        <article class="stat-card"><span>Ideas</span><strong id="count-idea">—</strong></article>
+        <article class="stat-card"><span>Drafts</span><strong id="count-draft">—</strong></article>
+        <article class="stat-card"><span>Ready to publish</span><strong id="count-ready">—</strong></article>
+        <article class="stat-card"><span>Published</span><strong id="count-published">—</strong></article>
+      </section>
+
+      <section class="workspace-section">
+        <div class="section-heading">
+          <div><p class="eyebrow">Your notebook</p><h2>Recent writing</h2></div>
+          <button id="refresh-button" class="text-button" type="button">Refresh ↻</button>
+        </div>
+        <div class="filter-row" role="group" aria-label="Filter writing by status">
+          <button class="filter-button active" data-filter="all" type="button">All</button>
+          <button class="filter-button" data-filter="idea" type="button">Ideas</button>
+          <button class="filter-button" data-filter="draft" type="button">Drafts</button>
+          <button class="filter-button" data-filter="ready" type="button">Ready</button>
+          <button class="filter-button" data-filter="published" type="button">Published</button>
+        </div>
+        <p id="dashboard-message" class="message" role="status" aria-live="polite">Loading your writing…</p>
+        <div id="posts-list" class="posts-list"></div>
+      </section>
+
+      <section class="quick-actions">
+        <div><p class="eyebrow">Start something</p><h2>Put an idea on the page.</h2><p>The writing editor is the next part of the studio. For now, you can create and organise ideas and drafts here.</p></div>
+        <div class="action-buttons">
+          <button id="new-idea-button" class="outline-button" type="button">New idea <span>＋</span></button>
+          <button id="new-draft-button" type="button">New draft <span>↗</span></button>
+        </div>
+      </section>
+    </section>
+
+    <p class="back-link"><a href="/notes.html">← Back to public Writing page</a></p>
     <footer>Private workspace · Pranjal Raut</footer>
   </main>
   <script type="module" src="/studio/studio.js"></script>
