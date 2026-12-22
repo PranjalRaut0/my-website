@@ -51,8 +51,53 @@ function slugify(value) {
 }
 
 
+function sanitizeRichHTML(value) {
+  const parsed = new DOMParser().parseFromString(String(value || ""), "text/html");
+  const allowed = new Set(["B", "STRONG", "I", "EM", "A", "UL", "OL", "LI", "BR"]);
+  function clean(node) {
+    [...node.childNodes].forEach(child => {
+      if (child.nodeType === Node.TEXT_NODE) return;
+      if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); return; }
+      if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
+      if (child.tagName === "A") {
+        const href = safeHttpUrl(child.getAttribute("href") || "");
+        [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+        if (href) { child.setAttribute("href", href); child.setAttribute("target", "_blank"); child.setAttribute("rel", "noopener noreferrer"); }
+        else child.replaceWith(...child.childNodes);
+      } else [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+      clean(child);
+    });
+  }
+  clean(parsed.body);
+  return parsed.body.innerHTML;
+}
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
+}
+function blockHTML(block) {
+  if (block.format === "html") return sanitizeRichHTML(block.text || "");
+  if (block.type === "list") return `<ul>${(block.text || "").split("\n").filter(Boolean).map(item => `<li>${escapeHTML(item)}</li>`).join("") || "<li><br></li>"}</ul>`;
+  return escapeHTML(block.text || "");
+}
+function addFormattingControls(wrapper, content, block) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "inline-format-toolbar";
+  [["B","Bold","bold"],["I","Italic","italic"],["• List","Bullet list","insertUnorderedList"],["1. List","Numbered list","insertOrderedList"]].forEach(([label,title,command]) => {
+    const button = document.createElement("button");
+    button.type="button"; button.textContent=label; button.title=title; button.setAttribute("aria-label",title);
+    button.addEventListener("mousedown",event=>event.preventDefault());
+    button.addEventListener("click",()=>{ content.focus(); document.execCommand(command,false); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+    toolbar.append(button);
+  });
+  const link = document.createElement("button");
+  link.type="button"; link.textContent="Link"; link.title="Insert link";
+  link.addEventListener("mousedown",event=>event.preventDefault());
+  link.addEventListener("click",()=>{ content.focus(); const value=prompt("Paste the link URL (https://…)"); if(!value)return; const url=safeHttpUrl(value.trim()); if(!url){alert("Please use a valid HTTP or HTTPS link URL.");return;} document.execCommand("createLink",false,url); block.format="html"; block.text=sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+  toolbar.append(link); wrapper.append(toolbar);
+}
+
 function makeBlock(type, text = "") {
-  return { id: crypto.randomUUID(), type, text };
+  return { id: crypto.randomUUID(), type, text, ...( ["paragraph","heading","quote","list"].includes(type) ? { format: "html" } : {}) };
 }
 
 function renderBlock(block, focus = false) {
@@ -113,7 +158,7 @@ function renderBlock(block, focus = false) {
     content.dataset.placeholder = block.type === "code" ? "Write or paste code…" : block.type === "quote" ? "Write a quotation…" : block.type === "heading" ? "Section heading" : block.type === "list" ? "One item per line…" : "Start writing…";
     if (block.format === "html" || block.type === "list") content.innerHTML = blockHTML(block);
     else content.textContent = block.text || "";
-    content.addEventListener("input", () => { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); scheduleSave(); });
+    content.addEventListener("input", () => { if (block.type === "code") block.text = content.textContent; else { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); } scheduleSave(); });
     wrapper.append(content);
     if (["paragraph", "heading", "quote", "list"].includes(block.type)) addFormattingControls(wrapper, content, block);
   }
