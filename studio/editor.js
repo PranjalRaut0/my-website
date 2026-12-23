@@ -332,7 +332,7 @@ async function uploadImage(file) {
   const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
   const path = `${userData.user.id}/${postId}/${crypto.randomUUID()}.${extensions[file.type]}`;
   const { error: uploadError } = await supabase.storage
-    .from("writing-public")
+    .from("writing-publi")
     .upload(path, file, {
       cacheControl: "31536000",
       upsert: false,
@@ -344,7 +344,7 @@ async function uploadImage(file) {
     return null;
   }
 
-  const { data } = supabase.storage.from("writing-public").getPublicUrl(path);
+  const { data } = supabase.storage.from("writing-publi").getPublicUrl(path);
   if (!data?.publicUrl) {
     setSaveState("Image uploaded, but its public URL could not be created.", true);
     return null;
