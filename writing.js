@@ -16,6 +16,66 @@ function safeHttpUrl(value) {
   } catch { return ""; }
 }
 
+function setMeta(attribute, key, value) {
+  let element = document.head.querySelector(`meta[${attribute}="${key}"]`);
+  if (!element) {
+    element = document.createElement("meta");
+    element.setAttribute(attribute, key);
+    document.head.append(element);
+  }
+  element.setAttribute("content", value);
+}
+
+function setArticleSEO(article, canonicalUrl) {
+  const title = `${article.title || "Writing"} — Pranjal Raut`;
+  const description = article.excerpt || article.subtitle || "Writing by Pranjal Raut.";
+  const image = safeHttpUrl(article.cover_image);
+  const absoluteUrl = new URL(canonicalUrl, window.location.origin).href;
+
+  document.title = title;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+  setMeta("property", "og:type", "article");
+  setMeta("property", "og:site_name", "Pranjal Raut");
+  setMeta("property", "og:title", title);
+  setMeta("property", "og:description", description);
+  setMeta("property", "og:url", absoluteUrl);
+  if (image) setMeta("property", "og:image", image);
+  setMeta("name", "twitter:card", image ? "summary_large_image" : "summary");
+  setMeta("name", "twitter:title", title);
+  setMeta("name", "twitter:description", description);
+  if (image) setMeta("name", "twitter:image", image);
+
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    document.head.append(canonical);
+  }
+  canonical.href = absoluteUrl;
+
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": article.title || "Writing",
+    "description": description,
+    "url": absoluteUrl,
+    "mainEntityOfPage": { "@type": "WebPage", "@id": absoluteUrl },
+    "author": { "@type": "Person", "name": "Pranjal Raut", "url": "https://pranjalraut.com.np/" },
+    "publisher": { "@type": "Person", "name": "Pranjal Raut", "url": "https://pranjalraut.com.np/" },
+    "datePublished": article.published_at,
+    "articleSection": article.category || "Writing"
+  };
+  if (image) structuredData.image = [image];
+  let schema = document.querySelector("#article-structured-data");
+  if (!schema) {
+    schema = document.createElement("script");
+    schema.id = "article-structured-data";
+    schema.type = "application/ld+json";
+    document.head.append(schema);
+  }
+  schema.textContent = JSON.stringify(structuredData);
+}
+
 function sanitizeRichHTML(value) {
   const parsed = new DOMParser().parseFromString(String(value || ""), "text/html");
   const allowed = new Set(["B", "STRONG", "I", "EM", "A", "UL", "OL", "LI", "BR"]);
@@ -144,8 +204,8 @@ async function loadArticle() {
     return;
   }
 
-  document.title = `${data.title || "Writing"} — Pranjal Raut`;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", data.excerpt || data.subtitle || "Writing by Pranjal Raut.");
+  const canonicalUrl = `/writing.html?slug=${encodeURIComponent(slug)}`;
+  setArticleSEO(data, canonicalUrl);
   document.querySelector("#article-category").textContent = data.category || "Notes";
   document.querySelector("#article-title").textContent = data.title || "Untitled";
   document.querySelector("#article-subtitle").textContent = data.subtitle || "";
