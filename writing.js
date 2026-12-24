@@ -145,7 +145,16 @@ async function loadArticle() {
   }
 
   document.title = `${data.title || "Writing"} — Pranjal Raut`;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", data.excerpt || data.subtitle || "Writing by Pranjal Raut.");
+  const description = data.excerpt || data.subtitle || "Writing by Pranjal Raut.";
+  document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+  const canonicalUrl = `https://www.pranjalraut.com.np/writing/${encodeURIComponent(slug)}/`;
+  let canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    document.head.append(canonical);
+  }
+  canonical.href = canonicalUrl;
   document.querySelector("#article-category").textContent = data.category || "Notes";
   document.querySelector("#article-title").textContent = data.title || "Untitled";
   document.querySelector("#article-subtitle").textContent = data.subtitle || "";
