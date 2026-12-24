@@ -16,7 +16,7 @@ function formatDate(value) {
 }
 
 function articleUrl(post) {
-  return `/writing.html?slug=${encodeURIComponent(post.slug)}`;
+  return `/writing/${encodeURIComponent(post.slug)}/`;
 }
 
 function readingTime(content) {
