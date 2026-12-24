@@ -65,6 +65,16 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("en", { year: "numeric", month: "long", day: "numeric" }).format(new Date(value));
 }
 
+function readingTime(content) {
+  const text = (Array.isArray(content) ? content : []).map(block => {
+    if (!block) return "";
+    if (block.format === "html") return new DOMParser().parseFromString(block.text || "", "text/html").body.textContent || "";
+    return [block.text, block.alt].filter(Boolean).join(" ");
+  }).join(" ");
+  const words = text.trim().split(/\\s+/).filter(Boolean).length;
+  return `${Math.max(1, Math.ceil(words / 200))} min read`;
+}
+
 function appendBlock(container, block) {
   let element;
   if (block.type === "heading") element = document.createElement("h2");
@@ -139,7 +149,7 @@ async function loadArticle() {
   document.querySelector("#article-category").textContent = data.category || "Notes";
   document.querySelector("#article-title").textContent = data.title || "Untitled";
   document.querySelector("#article-subtitle").textContent = data.subtitle || "";
-  document.querySelector("#article-date").textContent = formatDate(data.published_at);
+  document.querySelector("#article-date").textContent = [formatDate(data.published_at), readingTime(data.content)].filter(Boolean).join(" · ");
   const cover = document.querySelector("#article-cover");
   const safeCover = safeHttpUrl(data.cover_image);
   if (safeCover) {
