@@ -19,6 +19,16 @@ function articleUrl(post) {
   return `/writing.html?slug=${encodeURIComponent(post.slug)}`;
 }
 
+function readingTime(content) {
+  const text = (Array.isArray(content) ? content : []).map(block => {
+    if (!block) return "";
+    if (block.format === "html") return new DOMParser().parseFromString(block.text || "", "text/html").body.textContent || "";
+    return [block.text, block.alt].filter(Boolean).join(" ");
+  }).join(" ");
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return `${Math.max(1, Math.ceil(words / 200))} min read`;
+}
+
 function renderFeatured(post) {
   const card = document.createElement("article");
   card.className = "featured-card";
@@ -44,7 +54,7 @@ function renderFeatured(post) {
   label.textContent = "Latest essay";
   const meta = document.createElement("p");
   meta.className = "writing-meta";
-  meta.textContent = [post.category || "Notes", formatDate(post.published_at)].filter(Boolean).join(" · ");
+  meta.textContent = [post.category || "Notes", formatDate(post.published_at), readingTime(post.content)].filter(Boolean).join(" · ");
   const heading = document.createElement("h2");
   const link = document.createElement("a");
   link.href = articleUrl(post);
@@ -77,7 +87,7 @@ function renderPost(post) {
   card.className = "writing-card";
   const meta = document.createElement("p");
   meta.className = "writing-meta";
-  meta.textContent = [post.category || "Notes", formatDate(post.published_at)].filter(Boolean).join(" · ");
+  meta.textContent = [post.category || "Notes", formatDate(post.published_at), readingTime(post.content)].filter(Boolean).join(" · ");
   const heading = document.createElement("h2");
   const link = document.createElement("a");
   link.href = articleUrl(post);
@@ -99,7 +109,7 @@ function renderPost(post) {
 async function loadArchive() {
   const { data, error } = await supabase
     .from("posts")
-    .select("id,title,slug,category,subtitle,excerpt,cover_image,published_at")
+    .select("id,title,slug,category,subtitle,excerpt,cover_image,content,published_at")
     .eq("status", "published")
     .not("slug", "is", null)
     .order("published_at", { ascending: false });
