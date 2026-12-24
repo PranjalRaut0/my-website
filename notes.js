@@ -25,7 +25,7 @@ function readingTime(content) {
     if (block.format === "html") return new DOMParser().parseFromString(block.text || "", "text/html").body.textContent || "";
     return [block.text, block.alt].filter(Boolean).join(" ");
   }).join(" ");
-  const words = text.trim().split(/\\s+/).filter(Boolean).length;
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
   return `${Math.max(1, Math.ceil(words / 200))} min read`;
 }
 
