@@ -1,6 +1,11 @@
 name: Generate published writing pages
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - 'scripts/generate-writing-pages.mjs'
+      - '.github/workflows/generate-writing-pages.yml'
   workflow_dispatch:
   schedule:
     - cron: "17 * * * *"
