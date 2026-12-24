@@ -3,7 +3,10 @@ import path from "node:path";
 import sanitizeHtml from "sanitize-html";
 
 const SUPABASE_URL = "https://pkrovnrhbcxxjkpovpwk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_g3WoRQZpDSsoTlSPXeUEg_wEaK5j5g";
+const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+if (!SUPABASE_KEY) {
+  throw new Error("Missing SUPABASE_PUBLISHABLE_KEY. Add the current Supabase publishable key as a GitHub Actions repository secret.");
+}
 const SITE_URL = "https://www.pranjalraut.com.np";
 const OUTPUT_ROOT = "writing";
 const MANIFEST_PATH = ".generated-writing-pages.json";
