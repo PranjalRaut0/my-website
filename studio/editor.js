@@ -53,18 +53,52 @@ function slugify(value) {
 
 function sanitizeRichHTML(value) {
   const parsed = new DOMParser().parseFromString(String(value || ""), "text/html");
-  const allowed = new Set(["B", "STRONG", "I", "EM", "A", "UL", "OL", "LI", "BR"]);
+  const allowed = new Set(["B", "STRONG", "I", "EM", "U", "S", "A", "UL", "OL", "LI", "BR", "P", "DIV", "H2", "H3", "BLOCKQUOTE", "PRE", "CODE", "SUB", "SUP"]);
+  const blockTags = new Set(["P", "DIV", "H2", "H3", "LI", "BLOCKQUOTE"]);
   function clean(node) {
     [...node.childNodes].forEach(child => {
       if (child.nodeType === Node.TEXT_NODE) return;
       if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); return; }
+      if (child.tagName === "SPAN") {
+        const style = child.getAttribute("style") || "";
+        const bold = /font-weight\\s*:\\s*(bold|[6-9]00)/i.test(style);
+        const italic = /font-style\\s*:\\s*italic/i.test(style);
+        const underline = /text-decoration(?:-line)?\\s*:[^;]*underline/i.test(style);
+        const align = (style.match(/text-align\\s*:\\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase();
+        clean(child);
+        let replacement = document.createDocumentFragment();
+        while (child.firstChild) replacement.append(child.firstChild);
+        for (const tag of [underline ? "u" : null, italic ? "em" : null, bold ? "strong" : null].filter(Boolean)) {
+          const wrapper = document.createElement(tag);
+          wrapper.append(replacement);
+          replacement = wrapper;
+        }
+        if (align) {
+          const wrapper = document.createElement("div");
+          wrapper.style.textAlign = align;
+          wrapper.append(replacement);
+          replacement = wrapper;
+        }
+        child.replaceWith(replacement);
+        return;
+      }
       if (!allowed.has(child.tagName)) { clean(child); child.replaceWith(...child.childNodes); return; }
       if (child.tagName === "A") {
         const href = safeHttpUrl(child.getAttribute("href") || "");
         [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
         if (href) { child.setAttribute("href", href); child.setAttribute("target", "_blank"); child.setAttribute("rel", "noopener noreferrer"); }
         else { clean(child); child.replaceWith(...child.childNodes); return; }
-      } else [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+      } else {
+        const sourceStyle = child.getAttribute("style") || "";
+        const align = (sourceStyle.match(/text-align\\s*:\\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase()
+          || (child.getAttribute("align") || "").toLowerCase();
+        const lineHeight = (sourceStyle.match(/line-height\\s*:\\s*([0-3](?:\\.\\d+)?|[0-3]00%)/i) || [])[1];
+        [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+        if (blockTags.has(child.tagName)) {
+          if (["left", "center", "right", "justify"].includes(align)) child.style.textAlign = align;
+          if (lineHeight && Number.parseFloat(lineHeight) >= 1 && Number.parseFloat(lineHeight) <= 3.5) child.style.lineHeight = lineHeight;
+        }
+      }
       clean(child);
     });
   }
@@ -95,6 +129,51 @@ function rememberTextSelection() {
   }
 }
 
+function restoreTextSelection() {
+  if (!activeEditable) return null;
+  activeEditable.focus();
+  const selection = window.getSelection();
+  if (savedTextRange && activeEditable.contains(savedTextRange.commonAncestorContainer)) {
+    selection.removeAllRanges();
+    selection.addRange(savedTextRange);
+  }
+  return selection?.rangeCount ? selection.getRangeAt(0) : null;
+}
+
+function ensureParagraphBlocks(editable) {
+  if (editable.querySelector("p, div, h2, h3, blockquote, li")) return;
+  const paragraph = document.createElement("p");
+  while (editable.firstChild) paragraph.append(editable.firstChild);
+  if (!paragraph.childNodes.length) paragraph.append(document.createElement("br"));
+  editable.append(paragraph);
+}
+
+function selectedParagraphBlocks(range) {
+  const candidates = [...activeEditable.querySelectorAll("p, div, h2, h3, blockquote, li")];
+  if (range?.collapsed) {
+    const start = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
+    const nearest = start?.closest("p, div, h2, h3, blockquote, li");
+    return nearest && activeEditable.contains(nearest) ? [nearest] : [activeEditable];
+  }
+  const intersecting = candidates.filter(element => {
+    try { return range?.intersectsNode(element); } catch { return false; }
+  });
+  const deepest = intersecting.filter(element => !intersecting.some(other => other !== element && element.contains(other)));
+  return deepest.length ? deepest : [activeEditable];
+}
+
+function applyParagraphStyle(property, value) {
+  if (!activeEditable || !activeBlock) return;
+  let range = restoreTextSelection();
+  ensureParagraphBlocks(activeEditable);
+  range = restoreTextSelection() || range;
+  selectedParagraphBlocks(range).forEach(element => { element.style[property] = value; });
+  activeBlock.format = "html";
+  activeBlock.align = null;
+  activeBlock.text = sanitizeRichHTML(activeEditable.innerHTML);
+  scheduleSave();
+}
+
 canvas.addEventListener("focusin", event => {
   const editable = event.target.closest("[contenteditable=true]");
   if (!editable || editable.closest("[data-type=code]")) {
@@ -111,12 +190,7 @@ document.addEventListener("selectionchange", rememberTextSelection);
 
 function applyInlineFormat(command) {
   if (!activeEditable || !activeBlock) return;
-  activeEditable.focus();
-  const selection = window.getSelection();
-  if (savedTextRange) {
-    selection.removeAllRanges();
-    selection.addRange(savedTextRange);
-  }
+  restoreTextSelection();
   if (command === "link") {
     const value = prompt("Paste the link URL (https://…)");
     if (!value) return;
@@ -136,11 +210,16 @@ function applyInlineFormat(command) {
 formatToolbar.querySelectorAll("[data-align]").forEach(button => {
   button.addEventListener("mousedown", event => event.preventDefault());
   button.addEventListener("click", () => {
-    if (!activeEditable || !activeBlock) return;
     const alignment = button.dataset.align;
-    if (!["left", "center", "right", "justify"].includes(alignment)) return;
-    activeBlock.align = alignment;
-    activeEditable.style.textAlign = alignment;
+    const commands = { left: "justifyLeft", center: "justifyCenter", right: "justifyRight", justify: "justifyFull" };
+    if (!commands[alignment] || !activeEditable || !activeBlock) return;
+    let range = restoreTextSelection();
+    ensureParagraphBlocks(activeEditable);
+    range = restoreTextSelection() || range;
+    document.execCommand(commands[alignment], false);
+    activeBlock.format = "html";
+    activeBlock.align = null;
+    activeBlock.text = sanitizeRichHTML(activeEditable.innerHTML);
     scheduleSave();
     formatToolbar.querySelectorAll("[data-align]").forEach(item => {
       item.setAttribute("aria-pressed", String(item.dataset.align === alignment));
@@ -151,6 +230,26 @@ formatToolbar.querySelectorAll("[data-align]").forEach(button => {
 formatToolbar.querySelectorAll("[data-format]").forEach(button => {
   button.addEventListener("mousedown", event => event.preventDefault());
   button.addEventListener("click", () => applyInlineFormat(button.dataset.format));
+});
+
+formatToolbar.querySelectorAll("[data-insert]").forEach(button => {
+  button.addEventListener("mousedown", event => event.preventDefault());
+  button.addEventListener("click", () => {
+    if (!activeEditable || !activeBlock) return;
+    restoreTextSelection();
+    document.execCommand(button.dataset.insert, false);
+    activeBlock.format = "html";
+    activeBlock.text = sanitizeRichHTML(activeEditable.innerHTML);
+    scheduleSave();
+  });
+});
+
+const lineSpacingSelect = document.querySelector("#line-spacing");
+lineSpacingSelect?.addEventListener("mousedown", rememberTextSelection);
+lineSpacingSelect?.addEventListener("change", () => {
+  if (!lineSpacingSelect.value) return;
+  applyParagraphStyle("lineHeight", lineSpacingSelect.value);
+  lineSpacingSelect.value = "";
 });
 
 function makeBlock(type, text = "") {
@@ -238,6 +337,18 @@ function renderBlock(block, focus = false) {
     if (block.format === "html" || block.type === "list") content.innerHTML = blockHTML(block);
     else content.textContent = block.text || "";
     content.addEventListener("input", () => { if (block.type === "code") block.text = content.textContent; else { block.format = "html"; block.text = sanitizeRichHTML(content.innerHTML); } scheduleSave(); });
+    if (block.type !== "code") {
+      content.addEventListener("paste", event => {
+        event.preventDefault();
+        const html = event.clipboardData?.getData("text/html") || "";
+        const plain = event.clipboardData?.getData("text/plain") || "";
+        const safeHTML = html ? sanitizeRichHTML(html) : plain.split(/\\r?\\n/).map(line => escapeHTML(line)).join("<br>");
+        document.execCommand("insertHTML", false, safeHTML);
+        block.format = "html";
+        block.text = sanitizeRichHTML(content.innerHTML);
+        scheduleSave();
+      });
+    }
     wrapper.append(content);
   }
 
@@ -430,7 +541,7 @@ function renderPreview() {
       a.rel = "noopener noreferrer";
       element.append(a);
     } else if (block.type === "list") element = document.createElement("div");
-    else element = document.createElement("p");
+    else element = block.format === "html" ? document.createElement("div") : document.createElement("p");
 
     if (block.format === "html" || block.type === "list") element.innerHTML = blockHTML(block);
     else if (block.type !== "image" && block.type !== "link") element.textContent = block.text || "";
