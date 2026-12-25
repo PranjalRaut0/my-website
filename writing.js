@@ -18,7 +18,8 @@ function safeHttpUrl(value) {
 
 function sanitizeRichHTML(value) {
   const parsed = new DOMParser().parseFromString(String(value || ""), "text/html");
-  const allowed = new Set(["B", "STRONG", "I", "EM", "A", "UL", "OL", "LI", "BR"]);
+  const allowed = new Set(["B", "STRONG", "I", "EM", "U", "S", "A", "UL", "OL", "LI", "BR", "P", "DIV", "H2", "H3", "BLOCKQUOTE", "PRE", "CODE", "SUB", "SUP"]);
+  const blockTags = new Set(["P", "DIV", "H2", "H3", "LI", "BLOCKQUOTE"]);
   function clean(node) {
     [...node.childNodes].forEach(child => {
       if (child.nodeType === Node.TEXT_NODE) return;
@@ -29,7 +30,18 @@ function sanitizeRichHTML(value) {
         [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
         if (href) { child.setAttribute("href", href); child.setAttribute("target", "_blank"); child.setAttribute("rel", "noopener noreferrer"); }
         else { clean(child); child.replaceWith(...child.childNodes); return; }
-      } else [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+      } else {
+        const sourceStyle = child.getAttribute("style") || "";
+        const align = (sourceStyle.match(/text-align\s*:\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase()
+          || (child.getAttribute("align") || "").toLowerCase();
+        const lineHeight = (sourceStyle.match(/line-height\s*:\s*([0-3](?:\.\d+)?|[0-3]00%)/i) || [])[1];
+        [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
+        if (blockTags.has(child.tagName)) {
+          if (["left", "center", "right", "justify"].includes(align)) child.style.textAlign = align;
+          const lineHeightValue = lineHeight?.endsWith("%") ? Number.parseFloat(lineHeight) / 100 : Number.parseFloat(lineHeight);
+          if (lineHeight && lineHeightValue >= 1 && lineHeightValue <= 3.5) child.style.lineHeight = lineHeight;
+        }
+      }
       clean(child);
     });
   }
@@ -119,8 +131,9 @@ function appendBlock(container, block) {
     if (["left", "center", "right", "justify"].includes(block.align)) element.style.textAlign = block.align;
     container.append(element);
     return;
-  } else element = document.createElement("p");
+  } else element = block.format === "html" ? document.createElement("div") : document.createElement("p");
 
+  if (block.format === "html") element.classList.add("rich-paragraph");
   if (block.format === "html") element.innerHTML = sanitizeRichHTML(block.text || "");
   else element.textContent = block.text || "";
   if (["left", "center", "right", "justify"].includes(block.align)) element.style.textAlign = block.align;
