@@ -343,7 +343,7 @@ function renderBlock(block, focus = false) {
         event.preventDefault();
         const html = event.clipboardData?.getData("text/html") || "";
         const plain = event.clipboardData?.getData("text/plain") || "";
-        const safeHTML = html ? sanitizeRichHTML(html) : plain.split(/\\r?\\n/).map(line => escapeHTML(line)).join("<br>");
+        const safeHTML = html ? sanitizeRichHTML(html) : plain.split(/\r?\n/).map(line => escapeHTML(line)).join("<br>");
         document.execCommand("insertHTML", false, safeHTML);
         block.format = "html";
         block.text = sanitizeRichHTML(content.innerHTML);
