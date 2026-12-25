@@ -64,18 +64,11 @@ function sanitizeRichHTML(value) {
         const bold = /font-weight\s*:\s*(bold|[6-9]00)/i.test(style);
         const italic = /font-style\s*:\s*italic/i.test(style);
         const underline = /text-decoration(?:-line)?\s*:[^;]*underline/i.test(style);
-        const align = (style.match(/text-align\s*:\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase();
         clean(child);
         let replacement = document.createDocumentFragment();
         while (child.firstChild) replacement.append(child.firstChild);
         for (const tag of [underline ? "u" : null, italic ? "em" : null, bold ? "strong" : null].filter(Boolean)) {
           const wrapper = document.createElement(tag);
-          wrapper.append(replacement);
-          replacement = wrapper;
-        }
-        if (align) {
-          const wrapper = document.createElement("div");
-          wrapper.style.textAlign = align;
           wrapper.append(replacement);
           replacement = wrapper;
         }
@@ -154,13 +147,14 @@ function selectedParagraphBlocks(range) {
   if (range?.collapsed) {
     const start = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
     const nearest = start?.closest("p, div, h2, h3, blockquote, li");
-    return nearest && activeEditable.contains(nearest) ? [nearest] : [activeEditable];
+    const fallback = activeEditable.querySelector("p, div, h2, h3, blockquote, li") || activeEditable;
+    return nearest && activeEditable.contains(nearest) ? [nearest] : [fallback];
   }
   const intersecting = candidates.filter(element => {
     try { return range?.intersectsNode(element); } catch { return false; }
   });
   const deepest = intersecting.filter(element => !intersecting.some(other => other !== element && element.contains(other)));
-  return deepest.length ? deepest : [activeEditable];
+  return deepest.length ? deepest : [activeEditable.querySelector("p, div, h2, h3, blockquote, li") || activeEditable];
 }
 
 function applyParagraphStyle(property, value) {
