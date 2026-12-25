@@ -92,7 +92,7 @@ function sanitizeRichHTML(value) {
         const sourceStyle = child.getAttribute("style") || "";
         const align = (sourceStyle.match(/text-align\s*:\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase()
           || (child.getAttribute("align") || "").toLowerCase();
-        const lineHeight = (sourceStyle.match(/line-height\s*:\s*([0-3](?:\.\\d+)?|[0-3]00%)/i) || [])[1];
+        const lineHeight = (sourceStyle.match(/line-height\s*:\s*([0-3](?:\.\d+)?|[0-3]00%)/i) || [])[1];
         [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
         if (blockTags.has(child.tagName)) {
           if (["left", "center", "right", "justify"].includes(align)) child.style.textAlign = align;
