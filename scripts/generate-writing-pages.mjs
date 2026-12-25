@@ -54,8 +54,14 @@ function safeSlug(value) {
 
 function sanitizeRichText(value) {
   return sanitizeHtml(String(value || ""), {
-    allowedTags: ["b", "strong", "i", "em", "a", "ul", "ol", "li", "br"],
-    allowedAttributes: { a: ["href", "target", "rel"] },
+    allowedTags: ["b", "strong", "i", "em", "u", "s", "a", "ul", "ol", "li", "br", "p", "div", "h2", "h3", "blockquote", "pre", "code", "sub", "sup"],
+    allowedAttributes: { a: ["href", "target", "rel"], "*": ["style"] },
+    allowedStyles: {
+      "*": {
+        "text-align": [/^(left|center|right|justify)$/],
+        "line-height": [/^(?:[1-3](?:\.\d+)?|[1-3]00%)$/]
+      }
+    },
     allowedSchemes: ["http", "https"],
     transformTags: {
       a: (tagName, attributes) => ({
@@ -103,6 +109,7 @@ function renderBlock(block) {
     const url = safeUrl(block.url);
     return url ? `<p><a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(block.text || url)}</a></p>` : "";
   }
+  if (block.format === "html") return `<div class="rich-paragraph"${alignment(block)}>${text}</div>`;
   return `<p${alignment(block)}>${text}</p>`;
 }
 
@@ -173,6 +180,7 @@ function articlePage(post) {
   <meta name="twitter:description" content="${escapeHTML(description)}">
   <meta name="twitter:image" content="${escapeHTML(cover)}">
   <script type="application/ld+json">${jsonForHTML(structuredData)}</script>
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/writing.css">
 </head>

@@ -5,3 +5,13 @@
 
 .featured-section[hidden],#archive-section[hidden]{display:none}
 .featured-card:not(:has(.featured-image-link)){grid-template-columns:1fr}
+
+/* Rich paragraphs retain structure from pasted documents. */
+.article-content .rich-paragraph{margin:0 0 1.1em}
+.article-content .rich-paragraph > p,.article-content .rich-paragraph > div{margin:0}
+.article-content .rich-paragraph > p + p,.article-content .rich-paragraph > div + div,
+.article-content .rich-paragraph > p + div,.article-content .rich-paragraph > div + p{margin-top:1.05em}
+.article-content .rich-paragraph ul,.article-content .rich-paragraph ol{padding-left:1.7em}
+.preview-content .rich-paragraph{margin:0 0 1.1em}
+.preview-content .rich-paragraph > p,.preview-content .rich-paragraph > div{margin:0}
+.preview-content .rich-paragraph > p + p,.preview-content .rich-paragraph > div + div{margin-top:1.05em}
