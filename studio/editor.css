@@ -70,3 +70,12 @@
 .upload-image-button:hover{background:var(--ink);color:white;border-color:var(--ink)}
 .editor-block .upload-image-button{margin:8px 8px 8px 0}
 .image-file-input{display:none}
+
+/* Rich-text paragraphs, pasted document structure and spacing controls. */
+.block-text > p,.block-text > div,.block-text > h2,.block-text > h3,.block-text > blockquote{margin:0}
+.block-text > p + p,.block-text > div + div,.block-text > p + div,.block-text > div + p,
+.block-text > h2 + p,.block-text > h3 + p,.block-text > blockquote + p{margin-top:.9em}
+.block-text ul,.block-text ol{margin:.5em 0;padding-left:1.7em}
+.line-spacing-control{display:flex;align-items:center;gap:5px;padding:0 4px;color:var(--muted);font-size:.66rem;white-space:nowrap}
+.line-spacing-control select{width:auto;min-width:66px;padding:5px 6px;background:var(--paper);border:1px solid var(--line);color:var(--ink);font:inherit}
+@media(max-width:700px){.global-format-toolbar{flex-wrap:wrap;overflow:visible;width:100%}.format-hint{flex-basis:100%;white-space:normal}}
