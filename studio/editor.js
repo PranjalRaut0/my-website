@@ -61,10 +61,10 @@ function sanitizeRichHTML(value) {
       if (child.nodeType !== Node.ELEMENT_NODE) { child.remove(); return; }
       if (child.tagName === "SPAN") {
         const style = child.getAttribute("style") || "";
-        const bold = /font-weight\\s*:\\s*(bold|[6-9]00)/i.test(style);
-        const italic = /font-style\\s*:\\s*italic/i.test(style);
-        const underline = /text-decoration(?:-line)?\\s*:[^;]*underline/i.test(style);
-        const align = (style.match(/text-align\\s*:\\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase();
+        const bold = /font-weight\s*:\s*(bold|[6-9]00)/i.test(style);
+        const italic = /font-style\s*:\s*italic/i.test(style);
+        const underline = /text-decoration(?:-line)?\s*:[^;]*underline/i.test(style);
+        const align = (style.match(/text-align\s*:\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase();
         clean(child);
         let replacement = document.createDocumentFragment();
         while (child.firstChild) replacement.append(child.firstChild);
@@ -90,13 +90,14 @@ function sanitizeRichHTML(value) {
         else { clean(child); child.replaceWith(...child.childNodes); return; }
       } else {
         const sourceStyle = child.getAttribute("style") || "";
-        const align = (sourceStyle.match(/text-align\\s*:\\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase()
+        const align = (sourceStyle.match(/text-align\s*:\s*(left|center|right|justify)/i) || [])[1]?.toLowerCase()
           || (child.getAttribute("align") || "").toLowerCase();
-        const lineHeight = (sourceStyle.match(/line-height\\s*:\\s*([0-3](?:\\.\\d+)?|[0-3]00%)/i) || [])[1];
+        const lineHeight = (sourceStyle.match(/line-height\s*:\s*([0-3](?:\.\\d+)?|[0-3]00%)/i) || [])[1];
         [...child.attributes].forEach(attribute => child.removeAttribute(attribute.name));
         if (blockTags.has(child.tagName)) {
           if (["left", "center", "right", "justify"].includes(align)) child.style.textAlign = align;
-          if (lineHeight && Number.parseFloat(lineHeight) >= 1 && Number.parseFloat(lineHeight) <= 3.5) child.style.lineHeight = lineHeight;
+          const lineHeightValue = lineHeight?.endsWith("%") ? Number.parseFloat(lineHeight) / 100 : Number.parseFloat(lineHeight);
+          if (lineHeight && lineHeightValue >= 1 && lineHeightValue <= 3.5) child.style.lineHeight = lineHeight;
         }
       }
       clean(child);
