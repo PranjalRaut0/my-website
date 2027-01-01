@@ -23,11 +23,17 @@ const featuredHelp = document.querySelector("#featured-help");
 let currentFeatured = false;
 const saveIndicator = document.querySelector("#save-indicator");
 const deletePostButton = document.querySelector("#delete-post-button");
+const retrySaveButton = document.querySelector("#retry-save-button");
+const sidebarToggle = document.querySelector("#sidebar-toggle");
+const wordCount = document.querySelector("#word-count");
+const readingTime = document.querySelector("#reading-time");
 
 let blocks = [];
 let saveTimer = null;
 let saving = false;
-let pendingSave = false;
+let editVersion = 0;
+let savedVersion = 0;
+let savePromise = null;
 let loaded = false;
 let currentSlug = null;
 let currentPublishedAt = null;
@@ -36,6 +42,19 @@ function setSaveState(message, isError = false) {
   saveIndicator.textContent = message;
   saveIndicator.classList.toggle("error", isError);
   saveIndicator.classList.toggle("saving", message === "Saving…");
+  retrySaveButton.hidden = !isError;
+}
+
+function updateWritingStats() {
+  const text = [titleInput.value, subtitleInput.value, ...blocks.map(block => {
+    const holder = document.createElement("div");
+    holder.innerHTML = block.format === "html" ? sanitizeRichHTML(block.text || "") : escapeHTML(block.text || "");
+    return holder.textContent || "";
+  })].join(" ").replace(/\\s+/g, " ").trim();
+  const words = text ? text.split(/\\s+/).filter(Boolean).length : 0;
+  wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
+  const minutes = Math.max(1, Math.ceil(words / 220));
+  readingTime.textContent = `${minutes} min read`;
 }
 
 function showError(message) {
@@ -377,6 +396,7 @@ function renderBlock(block, focus = false) {
 function renderAll() {
   canvas.replaceChildren();
   blocks.forEach(block => renderBlock(block));
+  updateWritingStats();
 }
 
 function moveBlock(id, direction) {
@@ -484,31 +504,50 @@ function collectFields() {
 
 async function saveNow() {
   if (!loaded) return;
-  if (saving) { pendingSave = true; return; }
-  saving = true;
-  pendingSave = false;
-  setSaveState("Saving…");
-  const payload = collectFields();
-  if (payload.status !== "published" && currentFeatured) {
-    const { error: unpinError } = await supabase.rpc("set_featured_post", { target_post_id: null });
-    if (unpinError) { saving = false; setSaveState(unpinError.message || "Could not unpin this article.", true); return; }
-    currentFeatured = false;
-    featuredInput.checked = false;
+  clearTimeout(saveTimer);
+  if (savePromise) return savePromise;
+
+  savePromise = (async () => {
+    saving = true;
+    try {
+      while (savedVersion < editVersion) {
+        const versionBeingSaved = editVersion;
+        const payload = collectFields();
+        setSaveState("Saving…");
+        if (payload.status !== "published" && currentFeatured) {
+          const { error: unpinError } = await supabase.rpc("set_featured_post", { target_post_id: null });
+          if (unpinError) throw new Error(unpinError.message || "Could not unpin this article.");
+          currentFeatured = false;
+          featuredInput.checked = false;
+        }
+        const { error } = await supabase.from("posts").update(payload).eq("id", postId);
+        if (error) throw error;
+        currentSlug = payload.slug || null;
+        currentPublishedAt = payload.published_at || null;
+        savedVersion = versionBeingSaved;
+      }
+      setSaveState("All changes saved");
+    } catch (error) {
+      setSaveState(error?.message || "Save failed. Your changes are still here.", true);
+    } finally {
+      saving = false;
+    }
+  })();
+
+  try {
+    await savePromise;
+  } finally {
+    savePromise = null;
+    if (savedVersion < editVersion && !saveIndicator.classList.contains("error")) {
+      saveTimer = setTimeout(saveNow, 0);
+    }
   }
-  const { error } = await supabase.from("posts").update(payload).eq("id", postId);
-  saving = false;
-  if (error) {
-    setSaveState(error.message, true);
-    return;
-  }
-  currentSlug = payload.slug || null;
-  currentPublishedAt = payload.published_at || null;
-  setSaveState("All changes saved");
-  if (pendingSave) saveNow();
 }
 
 function scheduleSave() {
   if (!loaded) return;
+  editVersion += 1;
+  updateWritingStats();
   setSaveState("Unsaved changes");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 900);
@@ -580,6 +619,9 @@ async function loadPost() {
   renderAll();
   editorView.hidden = false;
   loaded = true;
+  editVersion = 0;
+  savedVersion = 0;
+  updateWritingStats();
   setSaveState("All changes saved");
 }
 
@@ -642,7 +684,7 @@ deletePostButton.addEventListener("click", async () => {
   clearTimeout(saveTimer);
 
   while (saving) await new Promise(resolve => setTimeout(resolve, 100));
-  if (saveIndicator.textContent === "Unsaved changes") await saveNow();
+  if (savedVersion < editVersion) await saveNow();
   if (saveIndicator.classList.contains("error")) {
     deletePostButton.disabled = false;
     deletePostButton.textContent = "Delete post";
@@ -660,11 +702,18 @@ deletePostButton.addEventListener("click", async () => {
 });
 
 document.querySelector("#back-button").addEventListener("click", () => { location.href = "/studio/"; });
+retrySaveButton.addEventListener("click", () => { setSaveState("Retrying save…"); saveNow(); });
+sidebarToggle.addEventListener("click", () => {
+  const collapsed = editorView.classList.toggle("sidebar-collapsed");
+  sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+  sidebarToggle.textContent = collapsed ? "Show publishing" : "Hide publishing";
+});
 window.addEventListener("beforeunload", event => {
-  if (saveIndicator.textContent === "Unsaved changes" || saveIndicator.textContent === "Saving…") {
+  if (savedVersion < editVersion || saving) {
     event.preventDefault();
     event.returnValue = "";
   }
 });
 
+[titleInput, subtitleInput].forEach(input => input.addEventListener("input", updateWritingStats));
 loadPost();

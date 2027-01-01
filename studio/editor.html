@@ -15,8 +15,10 @@
     <header class="editor-topbar">
       <a class="wordmark" href="/studio/">PR<span>.</span></a>
       <div class="save-indicator" id="save-indicator" role="status">Loading draft…</div>
+      <button id="retry-save-button" class="retry-save-button" type="button" hidden>Retry save</button>
       <div class="top-actions">
         <button id="preview-button" class="text-button" type="button">Preview</button>
+        <button id="sidebar-toggle" class="text-button sidebar-toggle" type="button" aria-controls="editor-sidebar" aria-expanded="true">Hide publishing</button>
         <button id="delete-post-button" class="danger-text-button" type="button">Delete post</button>
         <button id="back-button" class="text-button" type="button">← Dashboard</button>
       </div>
@@ -28,6 +30,7 @@
         <textarea id="post-title" class="title-input" rows="1" placeholder="Your title…" maxlength="180"></textarea>
         <label class="field-label" for="post-subtitle">Subtitle <span>Optional</span></label>
         <input id="post-subtitle" class="subtitle-input" type="text" maxlength="240" placeholder="A little more about this piece…">
+        <div class="writing-stats" id="writing-stats" aria-live="polite"><span id="word-count">0 words</span><span aria-hidden="true">·</span><span id="reading-time">1 min read</span></div>
 
         <div class="writing-toolbar" role="toolbar" aria-label="Insert a writing block">
           <span class="toolbar-label">Add block</span>
