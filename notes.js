@@ -111,12 +111,24 @@ function renderPost(post) {
 }
 
 async function loadArchive() {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("posts")
     .select("id,title,slug,category,subtitle,excerpt,cover_image,content,published_at,is_featured")
     .eq("status", "published")
     .not("slug", "is", null)
     .order("published_at", { ascending: false });
+
+  // Keep the public archive readable if the database migration has not yet been applied.
+  if (error && /is_featured|column/i.test(error.message || "")) {
+    const fallback = await supabase
+      .from("posts")
+      .select("id,title,slug,category,subtitle,excerpt,cover_image,content,published_at")
+      .eq("status", "published")
+      .not("slug", "is", null)
+      .order("published_at", { ascending: false });
+    data = (fallback.data || []).map(post => ({ ...post, is_featured: false }));
+    error = fallback.error;
+  }
 
   if (error) {
     status.textContent = "The writing archive is temporarily unavailable. Please try again later.";
