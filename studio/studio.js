@@ -16,10 +16,11 @@ const signedInEmail = document.querySelector("#signed-in-email");
 const signoutButton = document.querySelector("#signout-button");
 const refreshButton = document.querySelector("#refresh-button");
 const postsList = document.querySelector("#posts-list");
+const searchInput = document.querySelector("#writing-search");
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
 
 let posts = [];
-let activeFilter = "all";
+let activeFilter = "active";
 
 function setMessage(element, text, isError = false) {
   element.textContent = text;
@@ -66,15 +67,24 @@ async function deletePost(post) {
 }
 
 function renderPosts() {
-  const visiblePosts = activeFilter === "all" ? posts : posts.filter(post => post.status === activeFilter);
+  const query = (searchInput?.value || "").trim().toLocaleLowerCase();
+  const filteredPosts = activeFilter === "all"
+    ? posts
+    : activeFilter === "active"
+      ? posts.filter(post => ["idea", "draft", "ready"].includes(post.status))
+      : posts.filter(post => post.status === activeFilter);
+  const visiblePosts = filteredPosts.filter(post =>
+    !query || [post.title, post.category, post.status].some(value => String(value || "").toLocaleLowerCase().includes(query))
+  );
   postsList.replaceChildren();
 
   if (!visiblePosts.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = activeFilter === "all"
-      ? "Your notebook is empty. Start by saving an idea or opening a draft."
-      : `No ${activeFilter === "ready" ? "ready-to-publish" : activeFilter} entries yet.`;
+    if (query) empty.textContent = `No writing matched “${query}”. Try another search.`;
+    else if (activeFilter === "active") empty.textContent = "Nothing in progress yet. Start with an idea or a new draft.";
+    else if (activeFilter === "all") empty.textContent = "Your notebook is empty. Start by saving an idea or opening a draft.";
+    else empty.textContent = `No ${activeFilter === "ready" ? "ready-to-publish" : activeFilter} entries yet.`;
     postsList.append(empty);
     return;
   }
@@ -196,13 +206,18 @@ signoutButton.addEventListener("click", async () => {
 });
 
 refreshButton.addEventListener("click", loadPosts);
+searchInput?.addEventListener("input", renderPosts);
 document.querySelector("#new-idea-button").addEventListener("click", () => createEntry("idea"));
 document.querySelector("#new-draft-button").addEventListener("click", () => createEntry("draft"));
 
 filterButtons.forEach(button => {
   button.addEventListener("click", () => {
     activeFilter = button.dataset.filter;
-    filterButtons.forEach(item => item.classList.toggle("active", item === button));
+    filterButtons.forEach(item => {
+      const selected = item === button;
+      item.classList.toggle("active", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    });
     renderPosts();
   });
 });
