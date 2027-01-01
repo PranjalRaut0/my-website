@@ -9,6 +9,10 @@ const status = document.querySelector("#archive-status");
 const featuredSection = document.querySelector("#featured-section");
 const featuredContainer = document.querySelector("#featured-writing");
 const archiveSection = document.querySelector("#archive-section");
+const categoryFilters = document.querySelector("#category-filters");
+const allCategoryCount = document.querySelector("#all-category-count");
+let publishedPosts = [];
+let activeCategory = "all";
 
 function formatDate(value) {
   if (!value) return "";
@@ -51,7 +55,7 @@ function renderFeatured(post) {
   body.className = "featured-copy";
   const label = document.createElement("p");
   label.className = "featured-label";
-  label.textContent = "Latest essay";
+  label.textContent = post.is_featured ? "Pinned writing" : "Latest essay";
   const meta = document.createElement("p");
   meta.className = "writing-meta";
   meta.textContent = [post.category || "Notes", formatDate(post.published_at), readingTime(post.content)].filter(Boolean).join(" · ");
@@ -109,7 +113,7 @@ function renderPost(post) {
 async function loadArchive() {
   const { data, error } = await supabase
     .from("posts")
-    .select("id,title,slug,category,subtitle,excerpt,cover_image,content,published_at")
+    .select("id,title,slug,category,subtitle,excerpt,cover_image,content,published_at,is_featured")
     .eq("status", "published")
     .not("slug", "is", null)
     .order("published_at", { ascending: false });
@@ -123,16 +127,56 @@ async function loadArchive() {
     return;
   }
 
-  featuredContainer.append(renderFeatured(data[0]));
+  publishedPosts = data;
+  const pinnedPost = data.find(post => post.is_featured) || data[0];
+  featuredContainer.append(renderFeatured(pinnedPost));
   featuredSection.hidden = false;
-  status.remove();
-
-  const remainingPosts = data.slice(1);
-  if (!remainingPosts.length) {
-    archiveSection.hidden = true;
-    return;
-  }
-  remainingPosts.forEach(post => list.append(renderPost(post)));
+  allCategoryCount.textContent = String(data.length);
+  status.textContent = `${data.length} published ${data.length === 1 ? "article" : "articles"}.`;
+  renderCategoryFilters();
+  renderArchive();
 }
 
+
+function renderCategoryFilters() {
+  const counts = new Map();
+  publishedPosts.forEach(post => {
+    const category = (post.category || "Notes").trim() || "Notes";
+    counts.set(category, (counts.get(category) || 0) + 1);
+  });
+  [...categoryFilters.querySelectorAll("[data-category]:not([data-category='all'])")].forEach(button => button.remove());
+  [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([category, count]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "category-filter";
+    button.dataset.category = category;
+    button.setAttribute("aria-pressed", "false");
+    button.append(document.createTextNode(category));
+    const number = document.createElement("span");
+    number.textContent = String(count);
+    button.append(number);
+    categoryFilters.append(button);
+  });
+  categoryFilters.querySelectorAll("[data-category]").forEach(button => {
+    button.addEventListener("click", () => {
+      activeCategory = button.dataset.category;
+      categoryFilters.querySelectorAll("[data-category]").forEach(item => {
+        const active = item.dataset.category === activeCategory;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-pressed", String(active));
+      });
+      renderArchive();
+    });
+  });
+}
+
+function renderArchive() {
+  list.replaceChildren();
+  const filtered = activeCategory === "all"
+    ? publishedPosts
+    : publishedPosts.filter(post => (post.category || "Notes").trim() === activeCategory);
+  archiveSection.hidden = filtered.length === 0;
+  if (!filtered.length) return;
+  filtered.forEach(post => list.append(renderPost(post)));
+}
 loadArchive();
