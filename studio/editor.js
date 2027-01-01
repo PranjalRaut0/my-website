@@ -18,6 +18,9 @@ const categoryInput = document.querySelector("#post-category");
 const tagsInput = document.querySelector("#post-tags");
 const excerptInput = document.querySelector("#post-excerpt");
 const coverInput = document.querySelector("#post-cover");
+const featuredInput = document.querySelector("#post-featured");
+const featuredHelp = document.querySelector("#featured-help");
+let currentFeatured = false;
 const saveIndicator = document.querySelector("#save-indicator");
 const deletePostButton = document.querySelector("#delete-post-button");
 
@@ -486,6 +489,12 @@ async function saveNow() {
   pendingSave = false;
   setSaveState("Saving…");
   const payload = collectFields();
+  if (payload.status !== "published" && currentFeatured) {
+    const { error: unpinError } = await supabase.rpc("set_featured_post", { target_post_id: null });
+    if (unpinError) { saving = false; setSaveState(unpinError.message || "Could not unpin this article.", true); return; }
+    currentFeatured = false;
+    featuredInput.checked = false;
+  }
   const { error } = await supabase.from("posts").update(payload).eq("id", postId);
   saving = false;
   if (error) {
@@ -558,6 +567,10 @@ async function loadPost() {
   titleInput.value = data.title || "";
   subtitleInput.value = data.subtitle || "";
   statusInput.value = data.status || "idea";
+  currentFeatured = Boolean(data.is_featured);
+  featuredInput.checked = currentFeatured;
+  featuredInput.disabled = statusInput.value !== "published";
+  featuredHelp.textContent = featuredInput.disabled ? "Publish this article before pinning it. Only one article can be featured at a time." : "Pin this article to keep it featured. Pinning another article automatically replaces it.";
   categoryInput.value = data.category || "Notes";
   tagsInput.value = (data.tags || []).join(", ");
   excerptInput.value = data.excerpt || "";
@@ -572,6 +585,29 @@ async function loadPost() {
 
 document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => addBlock(button.dataset.add)));
 document.querySelector("#append-paragraph").addEventListener("click", () => addBlock("paragraph"));
+featuredInput.addEventListener("change", async () => {
+  featuredInput.disabled = true;
+  setSaveState(featuredInput.checked ? "Pinning article…" : "Removing featured pin…");
+  const { error } = await supabase.rpc("set_featured_post", {
+    target_post_id: featuredInput.checked ? postId : null
+  });
+  if (error) {
+    featuredInput.checked = currentFeatured;
+    setSaveState(error.message || "Could not update featured article.", true);
+  } else {
+    currentFeatured = featuredInput.checked;
+    setSaveState(currentFeatured ? "Article pinned as featured" : "Featured pin removed");
+  }
+  featuredInput.disabled = statusInput.value !== "published";
+});
+statusInput.addEventListener("change", () => {
+  featuredInput.disabled = statusInput.value !== "published";
+  if (statusInput.value !== "published") {
+    featuredHelp.textContent = "Only published articles can be featured. Saving this status will remove its featured pin.";
+  } else {
+    featuredHelp.textContent = "Pin this article to keep it featured. Pinning another article automatically replaces it.";
+  }
+});
 [titleInput, subtitleInput, statusInput, categoryInput, tagsInput, excerptInput, coverInput].forEach(input => {
   input.addEventListener("input", scheduleSave);
   input.addEventListener("change", scheduleSave);
