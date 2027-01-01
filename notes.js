@@ -13,6 +13,7 @@ const categoryFilters = document.querySelector("#category-filters");
 const allCategoryCount = document.querySelector("#all-category-count");
 let publishedPosts = [];
 let activeCategory = "all";
+let featuredPostId = null;
 
 function formatDate(value) {
   if (!value) return "";
@@ -141,8 +142,8 @@ async function loadArchive() {
 
   publishedPosts = data;
   const pinnedPost = data.find(post => post.is_featured) || data[0];
-  featuredContainer.append(renderFeatured(pinnedPost));
-  featuredSection.hidden = false;
+  featuredPostId = pinnedPost.id;
+  featuredContainer.replaceChildren(renderFeatured(pinnedPost));
   allCategoryCount.textContent = String(data.length);
   status.textContent = `${data.length} published ${data.length === 1 ? "article" : "articles"}.`;
   renderCategoryFilters();
@@ -187,8 +188,10 @@ function renderArchive() {
   const filtered = activeCategory === "all"
     ? publishedPosts
     : publishedPosts.filter(post => (post.category || "Notes").trim() === activeCategory);
-  archiveSection.hidden = filtered.length === 0;
-  if (!filtered.length) return;
-  filtered.forEach(post => list.append(renderPost(post)));
+  const featuredPost = filtered.find(post => post.id === featuredPostId);
+  featuredSection.hidden = !featuredPost;
+  const archivePosts = filtered.filter(post => post.id !== featuredPostId);
+  archiveSection.hidden = archivePosts.length === 0;
+  archivePosts.forEach(post => list.append(renderPost(post)));
 }
 loadArchive();
