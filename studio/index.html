@@ -37,7 +37,11 @@
           <h1 id="dashboard-title">Good to have you back.</h1>
           <p class="dashboard-intro">A working space for ideas that are still becoming something.</p>
         </div>
-        <button id="signout-button" class="text-button" type="button">Sign out ↗</button>
+        <div class="dashboard-actions">
+          <button id="new-idea-button" class="outline-button" type="button">New idea <span>＋</span></button>
+          <button id="new-draft-button" type="button">New draft <span>↗</span></button>
+          <button id="signout-button" class="text-button" type="button">Sign out ↗</button>
+        </div>
       </div>
 
       <div class="welcome-line"><span>Signed in as</span><strong id="signed-in-email"></strong></div>
@@ -51,27 +55,24 @@
 
       <section class="workspace-section">
         <div class="section-heading">
-          <div><p class="eyebrow">Your notebook</p><h2>Recent writing</h2></div>
+          <div><p class="eyebrow">Your notebook</p><h2>Your work</h2></div>
           <button id="refresh-button" class="text-button" type="button">Refresh ↻</button>
         </div>
-        <div class="filter-row" role="group" aria-label="Filter writing by status">
-          <button class="filter-button active" data-filter="all" type="button">All</button>
-          <button class="filter-button" data-filter="idea" type="button">Ideas</button>
-          <button class="filter-button" data-filter="draft" type="button">Drafts</button>
-          <button class="filter-button" data-filter="ready" type="button">Ready</button>
-          <button class="filter-button" data-filter="published" type="button">Published</button>
+        <div class="workspace-controls">
+          <div class="filter-row" role="group" aria-label="Filter writing by status">
+            <button class="filter-button active" data-filter="active" type="button" aria-pressed="true">In progress</button>
+            <button class="filter-button" data-filter="idea" type="button" aria-pressed="false">Ideas</button>
+            <button class="filter-button" data-filter="draft" type="button" aria-pressed="false">Drafts</button>
+            <button class="filter-button" data-filter="ready" type="button" aria-pressed="false">Ready</button>
+            <button class="filter-button" data-filter="published" type="button" aria-pressed="false">Published</button>
+            <button class="filter-button" data-filter="all" type="button" aria-pressed="false">All entries</button>
+          </div>
+          <label class="search-wrap" for="writing-search"><span aria-hidden="true">⌕</span><input id="writing-search" type="search" placeholder="Search your writing…" autocomplete="off"></label>
         </div>
         <p id="dashboard-message" class="message" role="status" aria-live="polite">Loading your writing…</p>
         <div id="posts-list" class="posts-list"></div>
       </section>
 
-      <section class="quick-actions">
-        <div><p class="eyebrow">Start something</p><h2>Put an idea on the page.</h2><p>The writing editor is the next part of the studio. For now, you can create and organise ideas and drafts here.</p></div>
-        <div class="action-buttons">
-          <button id="new-idea-button" class="outline-button" type="button">New idea <span>＋</span></button>
-          <button id="new-draft-button" type="button">New draft <span>↗</span></button>
-        </div>
-      </section>
     </section>
 
     <p class="back-link"><a href="/notes.html">← Back to public Writing page</a></p>
