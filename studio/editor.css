@@ -79,3 +79,44 @@
 .line-spacing-control{display:flex;align-items:center;gap:5px;padding:0 4px;color:var(--muted);font-size:.66rem;white-space:nowrap}
 .line-spacing-control select{width:auto;min-width:66px;padding:5px 6px;background:var(--paper);border:1px solid var(--line);color:var(--ink);font:inherit}
 @media(max-width:700px){.global-format-toolbar{flex-wrap:wrap;overflow:visible;width:100%}.format-hint{flex-basis:100%;white-space:normal}}
+
+
+/* Writing desk v2: spacious canvas, quiet controls and resilient save feedback. */
+.editor-shell{width:min(calc(100% - 64px),1500px)}
+.editor-layout{grid-template-columns:minmax(0,1fr) 290px;gap:clamp(28px,4vw,64px);padding-top:34px}
+.editor-main{max-width:960px}
+.editor-layout.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}
+.editor-layout.sidebar-collapsed .editor-main{max-width:1040px}
+.editor-layout.sidebar-collapsed .editor-sidebar{display:none}
+.sidebar-toggle{white-space:nowrap}
+.writing-stats{display:flex;gap:9px;align-items:center;margin:12px 0 0;color:var(--muted);font-size:.7rem;font-variant-numeric:tabular-nums}
+.writing-toolbar{top:0;margin-top:25px;padding:9px 0}
+.block-canvas{gap:17px}
+.editor-block{padding:5px 0 5px 12px}
+.block-kind{opacity:.55;transition:opacity .15s ease}
+.editor-block:hover .block-kind,.editor-block:focus-within .block-kind{opacity:1}
+.block-tools{right:2px}
+.block-tools button{min-width:28px;min-height:26px}
+.block-text{font-size:1.1rem;line-height:1.9}
+.editor-sidebar{top:18px}
+.sidebar-card{max-height:calc(100vh - 40px);overflow:auto}
+.retry-save-button{width:auto;flex:none;padding:6px 9px;background:transparent;color:#a12f27;border:1px solid #c9a8a2;font-size:.68rem}
+.retry-save-button:hover{background:#a12f27;border-color:#a12f27;color:white}
+.retry-save-button[hidden]{display:none}
+@media(max-width:900px){
+ .editor-shell{width:min(calc(100% - 40px),1000px)}
+ .editor-layout{grid-template-columns:1fr;gap:24px}
+ .editor-main{max-width:100%}
+ .editor-sidebar{position:static;max-width:100%;width:100%}
+ .sidebar-card{max-height:none}
+ .editor-layout.sidebar-collapsed .editor-sidebar{display:none}
+}
+@media(max-width:600px){
+ .editor-shell{width:calc(100% - 28px)}
+ .editor-topbar{gap:10px}
+ .top-actions{gap:10px;flex-wrap:wrap}
+ .top-actions button{font-size:.7rem}
+ .editor-layout{padding-top:22px}
+ .title-input{font-size:clamp(2.35rem,12vw,3.5rem)}
+ .global-format-toolbar{max-width:calc(100vw - 28px)}
+}
